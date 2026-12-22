@@ -1,0 +1,120 @@
+name: C++
+
+# Minute budget: run only for PRs and pushes to main, and only when C++/build
+# files change. Docs-only changes do not start a run.
+on:
+  pull_request:
+    paths:
+      - "cpp/**"
+      - "cmake/**"
+      - "CMakeLists.txt"
+      - "CMakePresets.json"
+      - ".clang-format"
+      - ".clang-tidy"
+      - ".pre-commit-config.yaml"
+      - ".github/workflows/cpp.yml"
+  push:
+    branches: [main]
+    paths:
+      - "cpp/**"
+      - "cmake/**"
+      - "CMakeLists.txt"
+      - "CMakePresets.json"
+      - ".clang-format"
+      - ".clang-tidy"
+      - ".pre-commit-config.yaml"
+      - ".github/workflows/cpp.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to the same PR cancels its still-running older run, so you only
+# pay for the run of the latest commit. Pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # CMake (>= 3.17) reads this env var as the default compiler launcher.
+  CMAKE_CXX_COMPILER_LAUNCHER: ccache
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  CCACHE_MAXSIZE: 300M
+
+jobs:
+  format:
+    name: format
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      # Same pinned clang-format hook as the local pre-commit setup.
+      - run: pipx run pre-commit run clang-format --all-files --show-diff-on-failure
+
+  build-test:
+    name: build-test (${{ matrix.preset }}, ${{ matrix.cxx }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { preset: ci-gcc, cxx: g++-13 }
+          - { preset: ci-clang, cxx: clang++-18 }
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install ccache
+        run: sudo apt-get install -y ccache || (sudo apt-get update && sudo apt-get install -y ccache)
+      - name: Restore ccache
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.cxx }}-${{ matrix.preset }}-${{ hashFiles('**/CMakeLists.txt', 'cmake/**', 'CMakePresets.json') }}-${{ github.run_id }}
+          restore-keys: |
+            ccache-${{ matrix.cxx }}-${{ matrix.preset }}-${{ hashFiles('**/CMakeLists.txt', 'cmake/**', 'CMakePresets.json') }}-
+            ccache-${{ matrix.cxx }}-${{ matrix.preset }}-
+      - run: cmake --preset ${{ matrix.preset }} -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
+      - run: cmake --build --preset ${{ matrix.preset }}
+      - run: ctest --preset ${{ matrix.preset }}
+      - run: ccache --show-stats
+
+  asan:
+    name: asan (g++-13)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install ccache
+        run: sudo apt-get install -y ccache || (sudo apt-get update && sudo apt-get install -y ccache)
+      - name: Restore ccache
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-g++-13-asan-${{ hashFiles('**/CMakeLists.txt', 'cmake/**', 'CMakePresets.json') }}-${{ github.run_id }}
+          restore-keys: |
+            ccache-g++-13-asan-${{ hashFiles('**/CMakeLists.txt', 'cmake/**', 'CMakePresets.json') }}-
+            ccache-g++-13-asan-
+      - run: cmake --preset asan -DCMAKE_CXX_COMPILER=g++-13
+      - run: cmake --build --preset asan
+      - run: ctest --preset asan
+      - run: ccache --show-stats
+
+  tidy:
+    name: tidy (clang-tidy-18)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install ccache
+        run: sudo apt-get install -y ccache || (sudo apt-get update && sudo apt-get install -y ccache)
+      - name: Restore ccache
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-clang++-18-tidy-${{ hashFiles('**/CMakeLists.txt', 'cmake/**', 'CMakePresets.json') }}-${{ github.run_id }}
+          restore-keys: |
+            ccache-clang++-18-tidy-${{ hashFiles('**/CMakeLists.txt', 'cmake/**', 'CMakePresets.json') }}-
+            ccache-clang++-18-tidy-
+      # .clang-tidy sets WarningsAsErrors, so any finding fails the build.
+      - run: cmake --preset tidy -DCMAKE_CXX_COMPILER=clang++-18 -DCMAKE_CXX_CLANG_TIDY=clang-tidy-18
+      - run: cmake --build --preset tidy
