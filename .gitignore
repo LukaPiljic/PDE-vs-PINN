@@ -27,3 +27,6 @@ results/**/raw/
 .env
 .streamlit/secrets.toml
 
+# Plan
+output.pdf
+

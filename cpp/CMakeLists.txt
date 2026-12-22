@@ -1,0 +1,20 @@
+add_library(pde_core STATIC src/version.cpp)
+
+# version.hpp is generated into the build tree (git SHA filled in at configure time).
+set(PDE_GENERATED_INCLUDE_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated/include")
+pde_configure_version_header(
+  "${CMAKE_CURRENT_SOURCE_DIR}/include/pde/version.hpp.in"
+  "${PDE_GENERATED_INCLUDE_DIR}/pde/version.hpp"
+)
+
+target_include_directories(pde_core PUBLIC include "${PDE_GENERATED_INCLUDE_DIR}")
+
+target_compile_features(pde_core PUBLIC cxx_std_20)
+
+# PRIVATE: our warnings/sanitizer flags compile pde_core, but do not become
+# compile flags for targets that link pde_core.
+target_link_libraries(pde_core PRIVATE pde_options)
+
+if(PDE_BUILD_TESTS)
+  add_subdirectory(tests)
+endif()
