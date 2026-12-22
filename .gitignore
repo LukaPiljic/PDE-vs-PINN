@@ -1,2 +1,29 @@
+# Build output
+build/
+cmake-build-*/
+/out/
+
+
+# Editor/IDE
 .idea/
+.vscode/
+CMakeUserPresets.json
+
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+*.egg-info/
+
+
+# Generated data
+*.npy
+!**/tests/data/*.npy
+*.pt
+results/**/raw/
+
+# Secrets
+.env
+.streamlit/secrets.toml
 
