@@ -2,6 +2,8 @@
 
 namespace pde {
 
-const char* version() noexcept { return "0.1.0"; }
+std::string_view version() noexcept { return PDE_VERSION; }
+
+std::string_view git_sha() noexcept { return PDE_GIT_SHA; }
 
 } // namespace pde

@@ -8,7 +8,28 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
 include(ProjectOptions)
+include(Version)
 
-enable_testing()
+option(PDE_BUILD_TESTS "Build the unit tests" ON)
+
+if(PDE_BUILD_TESTS)
+  enable_testing()
+
+  include(FetchContent)
+  FetchContent_Declare(
+    googletest
+    GIT_REPOSITORY https://github.com/google/googletest.git
+    GIT_TAG        v1.18.0
+    GIT_SHALLOW    TRUE
+    SYSTEM
+  )
+  set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+  set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
+  # Lint only our code: GoogleTest's own sources skip clang-tidy.
+  block()
+    set(CMAKE_CXX_CLANG_TIDY "")
+    FetchContent_MakeAvailable(googletest)
+  endblock()
+endif()
 
 add_subdirectory(cpp)
