@@ -1,0 +1,30 @@
+# Git hooks run on every `git commit`.
+#   Install once per clone:  pre-commit install
+#   Run on all files:        pre-commit run --all-files
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md] # two trailing spaces = line break in Markdown
+      - id: end-of-file-fixer
+
+  # Pinned to LLVM 18 to match the clang-format/clang-tidy on Ubuntu 24.04.
+  # The CI format job runs this same hook, so local and CI formatting agree.
+  - repo: https://github.com/pre-commit/mirrors-clang-format
+    rev: v18.1.8
+    hooks:
+      - id: clang-format
+        types_or: [c, c++]
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+
+  # Later, once the Python/PINN side exists:
+  # - repo: https://github.com/astral-sh/ruff-pre-commit
+  #   rev: v0.17.8
+  #   hooks:
+  #     - id: ruff
+  #     - id: ruff-format

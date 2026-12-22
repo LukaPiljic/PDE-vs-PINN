@@ -1,6 +1,6 @@
 # PDE Solver vs PINN
 
-This project solves the 2D Poisson equation in two ways: 
+This project solves the 2D Poisson equation in two ways:
 1. with a classical finite-difference solver in C++20
 2. with a physics-informed neural network (PINN) in PyTorch
 

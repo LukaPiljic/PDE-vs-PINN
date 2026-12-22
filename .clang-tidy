@@ -1,0 +1,28 @@
+# Enabled: whole check families. Disabled (each with its reason):
+#
+#   modernize-use-trailing-return-type
+#       Pure style: would rewrite every `int f()` as `auto f() -> int`.
+#   readability-identifier-length
+#       Numerical code uses short math names on purpose: i, j, n, u, r, dx, dt.
+#   readability-magic-numbers, cppcoreguidelines-avoid-magic-numbers (alias)
+#       Stencil/scheme coefficients (2.0, 0.5, 4.0) read clearer inline than as
+#       named constants. Name a constant when it has physical meaning.
+Checks: >
+  -*,
+  bugprone-*,
+  cppcoreguidelines-*,
+  modernize-*,
+  performance-*,
+  readability-*,
+  -modernize-use-trailing-return-type,
+  -readability-identifier-length,
+  -readability-magic-numbers,
+  -cppcoreguidelines-avoid-magic-numbers
+
+# Any finding fails the build in the `tidy` preset (and the CI tidy job).
+WarningsAsErrors: '*'
+
+# Also check our own headers; third-party (GoogleTest) and generated headers stay out.
+HeaderFilterRegex: '.*/cpp/(include|src|tests)/.*'
+
+FormatStyle: file
