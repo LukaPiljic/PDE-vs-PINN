@@ -1,4 +1,6 @@
-add_library(pde_core STATIC src/version.cpp)
+add_library(pde_core STATIC
+        src/version.cpp
+        src/grid.cpp)
 
 # version.hpp is generated into the build tree (git SHA filled in at configure time).
 set(PDE_GENERATED_INCLUDE_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated/include")
