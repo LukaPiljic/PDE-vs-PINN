@@ -8,7 +8,13 @@ add_library(pde_core STATIC
         include/pde/operator.hpp
         src/operator.cpp
         include/pde/lifting.hpp
-        src/lifting.cpp)
+        src/lifting.cpp
+        include/pde/kernels.hpp
+        src/kernels.cpp
+        include/pde/solver.hpp
+        src/solver.cpp
+        src/jacobi.cpp
+        src/cg.cpp)
 
 # version.hpp is generated into the build tree (git SHA filled in at configure time).
 set(PDE_GENERATED_INCLUDE_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated/include")
