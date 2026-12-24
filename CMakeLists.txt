@@ -12,10 +12,20 @@ include(Version)
 
 option(PDE_BUILD_TESTS "Build the unit tests" ON)
 
+include(FetchContent)
+
+FetchContent_Declare(
+  cli11
+  GIT_REPOSITORY https://github.com/CLIUtils/CLI11.git
+  GIT_TAG        v2.7.2
+  GIT_SHALLOW    TRUE
+  SYSTEM
+)
+FetchContent_MakeAvailable(cli11) # header-only, so there is nothing to lint
+
 if(PDE_BUILD_TESTS)
   enable_testing()
 
-  include(FetchContent)
   FetchContent_Declare(
     googletest
     GIT_REPOSITORY https://github.com/google/googletest.git

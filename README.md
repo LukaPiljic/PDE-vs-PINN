@@ -1,5 +1,7 @@
 # PDE Solver vs PINN
 
+[![C++](https://github.com/LukaPiljic/PDE-vs-PINN/actions/workflows/cpp.yml/badge.svg?branch=main)](https://github.com/LukaPiljic/PDE-vs-PINN/actions/workflows/cpp.yml)
+
 This project solves the 2D Poisson equation in two ways:
 1. with a classical finite-difference solver in C++20
 2. with a physics-informed neural network (PINN) in PyTorch
@@ -7,41 +9,82 @@ This project solves the 2D Poisson equation in two ways:
 The goal is to compare both on accuracy, runtime and data
 needs.
 
-> **Status: work in progress.** Currently building Milestone 1.
+> **Status: work in progress.** Milestone 1, the serial C++ solver, is complete. OpenMP comes next, then the PINN.
 
-## Build
+## The problem
 
-<!-- TODO (M1-PR 1): check these commands once the presets exist -->
+−Δu = f on the unit square, with u = g on the boundary. The solver uses the 5-point stencil on an nx × ny grid of
+interior points and never stores the matrix. The linear system is solved with Jacobi or Conjugate Gradient (CG).
 
-Planned requirements: CMake 3.28 or newer, Ninja, and GCC 13+ or Clang 17+.
+Two test problems have a known solution, so the error can be measured exactly:
+
+| Problem | Exact solution u |
+|---|---|
+| `sine` | sin(πx) sin(πy) |
+| `poly` | x(1−x) y(1−y) |
+
+## Results
+
+![Error and iteration count against grid spacing](docs/images/convergence.png)
+
+The error shrinks like h², as expected for this stencil: halving the grid spacing makes it four times smaller. The
+number of iterations grows like h⁻² for Jacobi but only like h⁻¹ for CG, which makes a large difference on fine grids
+(`poly`, relative tolerance 1e-10):
+
+| Grid | Jacobi iterations | CG iterations |
+|---|---|---|
+| 15 × 15 | 1,185 | 28 |
+| 63 × 63 | 19,057 | 120 |
+| 255 × 255 | 304,976 | 488 |
+
+To repeat the measurement (about 5 minutes; needs [uv](https://docs.astral.sh/uv/) for the plot):
 
 ```bash
-cmake --preset dev
-cmake --build --preset dev
+scripts/sweep_convergence.sh
+uv run scripts/plot_convergence.py results/<machine>/<date>/convergence
 ```
+
+## Quick start
+
+You need CMake 3.28 or newer, Ninja, and GCC 13+ or Clang 17+. The first configure downloads CLI11 and GoogleTest.
+
+```bash
+cmake --preset release
+cmake --build --preset release
+build/release/cpp/apps/pde_solve --nx 63 --problem sine --solver cg --out-dir out/
+```
+
+This writes two files to `out/`:
+
+- `solution.npy`: u at all grid points including the boundary. In NumPy, `u[j, i]` is the value at (x_i, y_j).
+- `summary.json`: the input, iteration count, errors, timings, compiler and git commit.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | converged |
+| 1 | bad input or another error |
+| 2 | not converged: `summary.json` is written, `solution.npy` is not |
+
+`pde_solve --help` lists all options.
 
 ## Test
 
-<!-- TODO (M1-PR 1): check this command once the first test exists -->
-
 ```bash
-ctest --preset dev
+cmake --workflow --preset dev    # configure, build and test
+cmake --workflow --preset asan   # the same with address and undefined-behaviour sanitizers
+ctest --preset dev -L convergence
 ```
 
 ## Layout
 
-<!-- TODO (M1-PR 14): update to match the real structure -->
-
-Planned structure:
-
 | Path | Contents |
 |---|---|
-| `cpp/` | C++ solver, command-line app and tests |
-| `python/` | PINN, evaluation and visual app |
-| `scripts/` | Benchmark and plotting scripts |
-| `results/` | Summarised benchmark results |
-| `docs/` | Theory, design decisions and reports |
+| `cpp/` | C++ solver library, the `pde_solve` command-line app and tests |
+| `scripts/` | Convergence sweep and plot |
+| `results/` | Summarised results, one directory per machine and date |
+| `docs/` | Theory and images |
+| `python/` | PINN, evaluation and visual app (planned) |
 
 ## License
 
-[MIT](LICENSE):
+[MIT](LICENSE)
