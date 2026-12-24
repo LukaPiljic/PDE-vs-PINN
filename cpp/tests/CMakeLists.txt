@@ -1,5 +1,11 @@
-add_executable(pde_tests test_smoke.cpp test_grid.cpp
-        test_field.cpp)
+add_executable(
+        pde_tests
+        test_smoke.cpp
+        test_grid.cpp
+        test_field.cpp
+        test_problem.cpp
+        test_operator.cpp
+        test_lifting.cpp)
 
 target_link_libraries(pde_tests PRIVATE GTest::gtest_main pde_core pde_options)
 
