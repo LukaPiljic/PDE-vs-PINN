@@ -1,0 +1,51 @@
+//
+// Created by luka-piljic on 24/12/2026.
+//
+
+#pragma once
+
+#include "pde/field.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
+#include <vector>
+
+namespace pde {
+
+struct SolverOptions {
+    double rtol = 1e-10; // stop once ‖b − Aw‖₂ ≤ rtol ‖b‖₂
+    std::size_t max_iters = 200'000;
+    bool record_history = true;
+    // CG only: recompute the true residual b − Aw every this many iterations; 0 means never.
+    std::size_t residual_refresh = 50;
+};
+
+struct SolveResult {
+    std::size_t iterations = 0;
+    bool converged = false;
+    double final_rel_residual = 0.0;      // ‖b − Aw‖₂ / ‖b‖₂
+    std::vector<double> residual_history; // rel. residual after each iteration (if recorded)
+};
+
+// Every solver below solves A w = b with w = 0 on the boundary, where A = -Δ_h.
+// w is the initial guess on entry and the solution on exit. Boundary values of b and of the
+// initial guess are ignored. b and w must share a grid. Spans taken from w.data() before the
+// call are invalid after it. Not converging is reported in the result, never thrown.
+//
+// cg takes its residuals from the updated r. Between refreshes and close to round-off, these can
+// be slightly smaller than the true ‖b − Aw‖₂ / ‖b‖₂.
+
+SolveResult jacobi(const Field2D& b, Field2D& w, const SolverOptions& opt);
+
+SolveResult cg(const Field2D& b, Field2D& w, const SolverOptions& opt);
+
+enum class SolverKind : std::uint8_t { Jacobi, CG };
+
+// name is "jacobi" or "cg"; anything else throws std::invalid_argument.
+[[nodiscard]] SolverKind parse_solver(std::string_view name);
+
+// Runs the chosen solver.
+SolveResult solve(SolverKind kind, const Field2D& b, Field2D& w, const SolverOptions& opt);
+
+} // namespace pde
