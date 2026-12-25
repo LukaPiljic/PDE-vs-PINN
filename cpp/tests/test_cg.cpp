@@ -11,9 +11,11 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <limits>
 #include <stdexcept>
+#include <vector>
 
 using pde::Field2D;
 using pde::Grid;
@@ -158,6 +160,39 @@ TEST(CG, ResidualRefreshKeepsSolution) {
         EXPECT_TRUE(result.converged) << "refresh=" << refresh;
         EXPECT_LT(pde::error_l2(w, p.exact), 1e-10) << "refresh=" << refresh;
     }
+}
+
+// Runs on a non-square grid, records what the hook sees and compares it with the result.
+TEST(CG, HookCalledEveryIteration) {
+    const Grid g = Grid::make(7, 13);
+    const Field2D b = pde::lifted_rhs(g, pde::make_problem("poly"));
+    std::vector<std::size_t> iterations;
+    Field2D last(g);
+    Field2D w(g);
+    const SolveResult result =
+        pde::cg(b, w, {.on_iteration = [&](std::size_t iter, const Field2D& current) {
+                    iterations.push_back(iter);
+                    last = current;
+                }});
+    ASSERT_GT(result.iterations, 1U);
+    ASSERT_EQ(iterations.size(), result.iterations);
+    for (std::size_t k = 0; k < iterations.size(); ++k) {
+        EXPECT_EQ(iterations[k], k + 1);
+    }
+    EXPECT_TRUE(std::ranges::equal(last.data(), w.data()));
+}
+
+TEST(CG, NoHookNoChange) {
+    const Grid g = Grid::make(7, 13);
+    const Field2D b = pde::lifted_rhs(g, pde::make_problem("poly"));
+    Field2D w_without(g);
+    Field2D w_with(g);
+    const SolveResult without = pde::cg(b, w_without, {});
+    const SolveResult with =
+        pde::cg(b, w_with, {.on_iteration = [](std::size_t /*iter*/, const Field2D& /*w*/) {}});
+    EXPECT_EQ(without.iterations, with.iterations);
+    EXPECT_EQ(without.residual_history, with.residual_history);
+    EXPECT_TRUE(std::ranges::equal(w_without.data(), w_with.data()));
 }
 
 TEST(Solve, ParseNames) {
