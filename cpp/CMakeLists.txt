@@ -11,6 +11,7 @@ add_library(pde_core STATIC
         src/lifting.cpp
         include/pde/kernels.hpp
         src/kernels.cpp
+        include/pde/parallel.hpp
         include/pde/solver.hpp
         src/solver.cpp
         src/jacobi.cpp
