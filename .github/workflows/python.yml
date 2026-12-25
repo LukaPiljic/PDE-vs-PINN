@@ -1,15 +1,26 @@
 name: Python
 
-# Same minute budget as cpp.yml: only PRs and pushes to main that change the Python side.
+# Same minute budget as cpp.yml: only PRs and pushes to main that change the Python side or the C++
+# that `uv sync` compiles into pdepinn._core.
 on:
   pull_request:
     paths:
       - "python/**"
+      - "cpp/include/**"
+      - "cpp/src/**"
+      - "cpp/CMakeLists.txt"
+      - "cmake/**"
+      - "CMakeLists.txt"
       - ".github/workflows/python.yml"
   push:
     branches: [main]
     paths:
       - "python/**"
+      - "cpp/include/**"
+      - "cpp/src/**"
+      - "cpp/CMakeLists.txt"
+      - "cmake/**"
+      - "CMakeLists.txt"
       - ".github/workflows/python.yml"
   workflow_dispatch:
 

@@ -35,11 +35,19 @@ target_include_directories(pde_core PUBLIC include "${PDE_GENERATED_INCLUDE_DIR}
 
 target_compile_features(pde_core PUBLIC cxx_std_20)
 
+# The Python module is a shared library, and everything linked into one must be
+# position-independent. CMake does that by default only for shared libraries.
+if(PDE_BUILD_PYTHON)
+  set_target_properties(pde_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+endif()
+
 # PRIVATE: our warnings/sanitizer flags compile pde_core, but do not become
 # compile flags for targets that link pde_core.
 target_link_libraries(pde_core PRIVATE pde_options)
 
-add_subdirectory(apps)
+if(PDE_BUILD_APPS)
+  add_subdirectory(apps)
+endif()
 
 if(PDE_BUILD_TESTS)
   add_subdirectory(tests)

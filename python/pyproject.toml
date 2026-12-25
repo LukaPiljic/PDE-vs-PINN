@@ -1,6 +1,6 @@
 [build-system]
-requires = ["uv_build>=0.13.9,<0.15"]
-build-backend = "uv_build"
+requires = ["scikit-build-core>=1.2", "pybind11>=3.1"]
+build-backend = "scikit_build_core.build"
 
 [project]
 name = "pdepinn"
@@ -18,6 +18,30 @@ dependencies = [
 dev = [
   "pytest>=9.2",
   "ruff>=0.17.8",
+]
+
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+cmake.source-dir = ".." # the top-level CMake project
+cmake.build-type = "Release"
+wheel.packages = ["src/pdepinn"]
+
+[tool.scikit-build.cmake.define]
+PDE_BUILD_PYTHON = true
+PDE_BUILD_APPS = false
+PDE_BUILD_TESTS = false
+
+# uv rebuilds the package when one of these files changes. By default it only watches
+# pyproject.toml and would keep using an old extension after a C++ edit.
+[tool.uv]
+cache-keys = [
+  { file = "pyproject.toml" },
+  { file = "bindings/*" },
+  { file = "../CMakeLists.txt" },
+  { file = "../cmake/*" },
+  { file = "../cpp/CMakeLists.txt" },
+  { file = "../cpp/include/**/*" },
+  { file = "../cpp/src/**/*" },
 ]
 
 # The CPU build of PyTorch: without this, Linux downloads about 2 GB of CUDA libraries.

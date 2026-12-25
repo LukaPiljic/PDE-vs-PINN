@@ -11,17 +11,21 @@ include(ProjectOptions)
 include(Version)
 
 option(PDE_BUILD_TESTS "Build the unit tests" ON)
+option(PDE_BUILD_APPS "Build the command-line apps" ON)
+option(PDE_BUILD_PYTHON "Build the Python extension (set by python/pyproject.toml)" OFF)
 
 include(FetchContent)
 
-FetchContent_Declare(
-  cli11
-  GIT_REPOSITORY https://github.com/CLIUtils/CLI11.git
-  GIT_TAG        v2.7.2
-  GIT_SHALLOW    TRUE
-  SYSTEM
-)
-FetchContent_MakeAvailable(cli11) # header-only, so there is nothing to lint
+if(PDE_BUILD_APPS)
+  FetchContent_Declare(
+    cli11
+    GIT_REPOSITORY https://github.com/CLIUtils/CLI11.git
+    GIT_TAG        v2.7.2
+    GIT_SHALLOW    TRUE
+    SYSTEM
+  )
+  FetchContent_MakeAvailable(cli11) # header-only, so there is nothing to lint
+endif()
 
 if(PDE_BUILD_TESTS)
   enable_testing()
@@ -43,3 +47,7 @@ if(PDE_BUILD_TESTS)
 endif()
 
 add_subdirectory(cpp)
+
+if(PDE_BUILD_PYTHON)
+  add_subdirectory(python/bindings)
+endif()
