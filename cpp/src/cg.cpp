@@ -68,6 +68,9 @@ SolveResult cg(const Field2D& b, Field2D& w, const SolverOptions& opt) {
         if (opt.record_history) {
             result.residual_history.push_back(rel_residual);
         }
+        if (opt.on_iteration) {
+            opt.on_iteration(result.iterations, w);
+        }
     }
 
     result.final_rel_residual = rel_residual;
