@@ -60,11 +60,14 @@ jobs:
       matrix:
         include:
           - { preset: ci-gcc, cxx: g++-13 }
-          - { preset: ci-clang, cxx: clang++-18 }
+          - { preset: ci-clang, cxx: clang++-18, packages: libomp-18-dev }
+          - { preset: serial, cxx: g++-13 } # must keep passing without OpenMP
+    env:
+      OMP_NUM_THREADS: 1
     steps:
       - uses: actions/checkout@v7
-      - name: Install ccache
-        run: sudo apt-get install -y ccache || (sudo apt-get update && sudo apt-get install -y ccache)
+      - name: Install packages
+        run: sudo apt-get install -y ccache ${{ matrix.packages }} || (sudo apt-get update && sudo apt-get install -y ccache ${{ matrix.packages }})
       - name: Restore ccache
         uses: actions/cache@v6
         with:
@@ -73,13 +76,18 @@ jobs:
           restore-keys: |
             ccache-${{ matrix.cxx }}-${{ matrix.preset }}-${{ hashFiles('**/CMakeLists.txt', 'cmake/**', 'CMakePresets.json') }}-
             ccache-${{ matrix.cxx }}-${{ matrix.preset }}-
-      - run: cmake --preset ${{ matrix.preset }} -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
+      - run: cmake --preset ${{ matrix.preset }} -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DPDE_WARNINGS_AS_ERRORS=ON
       - run: cmake --build --preset ${{ matrix.preset }}
       - name: Unit tests
         run: ctest --preset ${{ matrix.preset }} -LE convergence
       # --no-tests=error: a broken label must not turn this step into a silent pass.
       - name: Convergence tests
         run: ctest --preset ${{ matrix.preset }} -L convergence --no-tests=error
+      - name: All tests with 4 threads
+        if: matrix.preset == 'ci-gcc'
+        env:
+          OMP_NUM_THREADS: 4
+        run: ctest --preset ${{ matrix.preset }}
       - run: ccache --show-stats
 
   asan:
@@ -109,8 +117,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - name: Install ccache
-        run: sudo apt-get install -y ccache || (sudo apt-get update && sudo apt-get install -y ccache)
+      - name: Install ccache and OpenMP
+        run: sudo apt-get install -y ccache libomp-18-dev || (sudo apt-get update && sudo apt-get install -y ccache libomp-18-dev)
       - name: Restore ccache
         uses: actions/cache@v6
         with:
