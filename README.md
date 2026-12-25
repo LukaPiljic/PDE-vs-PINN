@@ -37,7 +37,7 @@ number of iterations grows like h⁻² for Jacobi but only like h⁻¹ for CG, w
 | 63 × 63 | 19,057 | 120 |
 | 255 × 255 | 304,976 | 488 |
 
-To repeat the measurement (about 5 minutes; needs [uv](https://docs.astral.sh/uv/) for the plot):
+To repeat the measurement (about half a minute; needs [uv](https://docs.astral.sh/uv/) for the plot):
 
 ```bash
 scripts/sweep_convergence.sh
