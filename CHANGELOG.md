@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Solver explorer, a Streamlit app that compares Jacobi and CG and shows the solution and its error.
+- `pdepinn` Python package. Its extension module `pdepinn._core` calls the C++ solver directly.
+- `on_iteration` hook in `SolverOptions`, called after every iteration.
+- GitHub Actions workflow for the Python side.
+
+### Changed
+
+- The solvers are about 10 times faster, because the compiler can now inline access to `Field2D` values.
+
 ## [0.1.0] - 2026-12-24
 
 The serial C++ solver (milestone 1).

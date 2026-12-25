@@ -9,7 +9,8 @@ This project solves the 2D Poisson equation in two ways:
 The goal is to compare both on accuracy, runtime and data
 needs.
 
-> **Status: work in progress.** Milestone 1, the serial C++ solver, is complete. OpenMP comes next, then the PINN.
+> **Status: work in progress.** The serial C++ solver and an app to explore it are complete. OpenMP comes
+> next, then the PINN.
 
 ## The problem
 
@@ -44,6 +45,26 @@ scripts/sweep_convergence.sh
 uv run scripts/plot_convergence.py results/<machine>/<date>/convergence
 ```
 
+## Solver explorer
+
+A small web app that runs the C++ solver and shows how Jacobi and CG converge:
+
+![Jacobi and CG side by side, from the first iteration until both have converged](docs/images/explorer.gif)
+
+Both solvers start from zero on the same 63 × 63 grid. CG is done after 103 iterations, Jacobi after 15,236. The app
+also shows the residual history, solve times, and the error against the exact solution.
+
+You need [uv](https://docs.astral.sh/uv/) and GCC 13+ or Clang 17+. The first `uv sync` compiles the solver and
+downloads the Python packages, including the CPU version of PyTorch for the later PINN.
+
+```bash
+cd python
+uv sync
+uv run streamlit run src/pdepinn/app/explorer.py
+```
+
+Start it from `python/`, because Streamlit looks for its theme there.
+
 ## Quick start
 
 You need CMake 3.28 or newer, Ninja, and GCC 13+ or Clang 17+. The first configure downloads CLI11 and GoogleTest.
@@ -73,6 +94,7 @@ This writes two files to `out/`:
 cmake --workflow --preset dev    # configure, build and test
 cmake --workflow --preset asan   # the same with address and undefined-behaviour sanitizers
 ctest --preset dev -L convergence
+cd python && uv run pytest       # Python tests
 ```
 
 ## Layout
@@ -83,7 +105,7 @@ ctest --preset dev -L convergence
 | `scripts/` | Convergence sweep and plot |
 | `results/` | Summarised results, one directory per machine and date |
 | `docs/` | Theory and images |
-| `python/` | PINN, evaluation and visual app (planned) |
+| `python/` | Solver explorer app and the Python bindings to the C++ solver; the PINN will follow |
 
 ## License
 
