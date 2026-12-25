@@ -7,8 +7,10 @@ add_executable(
         test_operator.cpp
         test_lifting.cpp
         test_kernels.cpp
+        test_parallel.cpp
         test_jacobi.cpp
         test_cg.cpp
+        test_pipeline.cpp
         test_npy.cpp
         test_summary.cpp)
 

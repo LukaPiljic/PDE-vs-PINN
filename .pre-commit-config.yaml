@@ -22,9 +22,11 @@ repos:
     hooks:
       - id: gitleaks
 
-  # Later, once the Python/PINN side exists:
-  # - repo: https://github.com/astral-sh/ruff-pre-commit
-  #   rev: v0.17.8
-  #   hooks:
-  #     - id: ruff
-  #     - id: ruff-format
+  # Same version as in python/uv.lock. The hooks read their settings from python/pyproject.toml.
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      - id: ruff-check
+        files: ^python/
+      - id: ruff-format
+        files: ^python/

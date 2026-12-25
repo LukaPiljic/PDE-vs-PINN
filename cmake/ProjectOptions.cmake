@@ -9,6 +9,7 @@ include_guard(GLOBAL)
 
 option(PDE_WARNINGS_AS_ERRORS "Treat compiler warnings as errors (-Werror)" OFF)
 option(PDE_SANITIZE "Build with AddressSanitizer + UndefinedBehaviorSanitizer" OFF)
+option(PDE_ENABLE_OPENMP "Build pde_core with OpenMP" ON)
 
 add_library(pde_options INTERFACE)
 
@@ -21,6 +22,8 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     -Wconversion
     -Wsign-conversion
     $<$<BOOL:${PDE_WARNINGS_AS_ERRORS}>:-Werror>
+    # Without OpenMP, -Wall would warn about every `#pragma omp`.
+    $<$<NOT:$<BOOL:${PDE_ENABLE_OPENMP}>>:-Wno-unknown-pragmas>
   )
 
   if(PDE_SANITIZE)

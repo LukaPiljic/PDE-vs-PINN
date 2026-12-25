@@ -9,7 +9,8 @@ This project solves the 2D Poisson equation in two ways:
 The goal is to compare both on accuracy, runtime and data
 needs.
 
-> **Status: work in progress.** Milestone 1, the serial C++ solver, is complete. OpenMP comes next, then the PINN.
+> **Status: work in progress.** The serial C++ solver and an app to explore it are complete. OpenMP comes
+> next, then the PINN.
 
 ## The problem
 
@@ -37,16 +38,37 @@ number of iterations grows like h⁻² for Jacobi but only like h⁻¹ for CG, w
 | 63 × 63 | 19,057 | 120 |
 | 255 × 255 | 304,976 | 488 |
 
-To repeat the measurement (about 5 minutes; needs [uv](https://docs.astral.sh/uv/) for the plot):
+To repeat the measurement (about half a minute; needs [uv](https://docs.astral.sh/uv/) for the plot):
 
 ```bash
 scripts/sweep_convergence.sh
 uv run scripts/plot_convergence.py results/<machine>/<date>/convergence
 ```
 
+## Solver explorer
+
+A small web app that runs the C++ solver and shows how Jacobi and CG converge:
+
+![Jacobi and CG side by side, from the first iteration until both have converged](docs/images/explorer.gif)
+
+Both solvers start from zero on the same 63 × 63 grid. CG is done after 103 iterations, Jacobi after 15,236. The app
+also shows the residual history, solve times, and the error against the exact solution.
+
+You need [uv](https://docs.astral.sh/uv/) and GCC 13+ or Clang 17+. The first `uv sync` compiles the solver and
+downloads the Python packages, including the CPU version of PyTorch for the later PINN.
+
+```bash
+cd python
+uv sync
+uv run streamlit run src/pdepinn/app/explorer.py
+```
+
+Start it from `python/`, because Streamlit looks for its theme there.
+
 ## Quick start
 
-You need CMake 3.28 or newer, Ninja, and GCC 13+ or Clang 17+. The first configure downloads CLI11 and GoogleTest.
+You need CMake 3.28 or newer, Ninja, and GCC 13+ or Clang 17+. Clang also needs its OpenMP runtime (`libomp-18-dev` for
+Clang 18 on Ubuntu). To build without OpenMP, use the `serial` preset. The first configure downloads CLI11 and GoogleTest.
 
 ```bash
 cmake --preset release
@@ -73,6 +95,7 @@ This writes two files to `out/`:
 cmake --workflow --preset dev    # configure, build and test
 cmake --workflow --preset asan   # the same with address and undefined-behaviour sanitizers
 ctest --preset dev -L convergence
+cd python && uv run pytest       # Python tests
 ```
 
 ## Layout
@@ -83,7 +106,7 @@ ctest --preset dev -L convergence
 | `scripts/` | Convergence sweep and plot |
 | `results/` | Summarised results, one directory per machine and date |
 | `docs/` | Theory and images |
-| `python/` | PINN, evaluation and visual app (planned) |
+| `python/` | Solver explorer app and the Python bindings to the C++ solver; the PINN will follow |
 
 ## License
 

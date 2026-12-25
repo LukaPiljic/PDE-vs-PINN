@@ -8,6 +8,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string_view>
 #include <vector>
 
@@ -19,7 +20,13 @@ struct SolverOptions {
     bool record_history = true;
     // CG only: recompute the true residual b − Aw every this many iterations; 0 means never.
     std::size_t residual_refresh = 50;
+    // If set, called after every iteration with its number (1, 2, ...) and the current w. The
+    // solver overwrites w afterwards, so copy what you want to keep.
+    std::function<void(std::size_t iter, const Field2D& w)> on_iteration = nullptr;
 };
+
+// Throws std::invalid_argument unless rtol is a positive number.
+void check_options(const SolverOptions& opt);
 
 struct SolveResult {
     std::size_t iterations = 0;

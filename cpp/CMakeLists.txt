@@ -11,10 +11,13 @@ add_library(pde_core STATIC
         src/lifting.cpp
         include/pde/kernels.hpp
         src/kernels.cpp
+        include/pde/parallel.hpp
         include/pde/solver.hpp
         src/solver.cpp
         src/jacobi.cpp
         src/cg.cpp
+        include/pde/pipeline.hpp
+        src/pipeline.cpp
         src/atomic_file.hpp
         src/atomic_file.cpp
         include/pde/npy.hpp
@@ -33,11 +36,26 @@ target_include_directories(pde_core PUBLIC include "${PDE_GENERATED_INCLUDE_DIR}
 
 target_compile_features(pde_core PUBLIC cxx_std_20)
 
+# The Python module is a shared library, and everything linked into one must be
+# position-independent. CMake does that by default only for shared libraries.
+if(PDE_BUILD_PYTHON)
+  set_target_properties(pde_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+endif()
+
 # PRIVATE: our warnings/sanitizer flags compile pde_core, but do not become
 # compile flags for targets that link pde_core.
 target_link_libraries(pde_core PRIVATE pde_options)
 
-add_subdirectory(apps)
+# PUBLIC, unlike the warnings: our headers contain OpenMP code, so targets that include them need
+# the same flag and definition.
+if(PDE_ENABLE_OPENMP)
+  target_link_libraries(pde_core PUBLIC OpenMP::OpenMP_CXX)
+  target_compile_definitions(pde_core PUBLIC PDE_HAVE_OPENMP)
+endif()
+
+if(PDE_BUILD_APPS)
+  add_subdirectory(apps)
+endif()
 
 if(PDE_BUILD_TESTS)
   add_subdirectory(tests)

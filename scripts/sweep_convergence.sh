@@ -8,7 +8,7 @@
 #   raw/              one directory per run (ignored by git)
 #
 # <machine> is the host name; set PDE_MACHINE to use another name.
-# Takes about 5 minutes. Nearly all of it is Jacobi at n = 255.
+# Takes about half a minute. Nearly all of it is Jacobi at n = 255.
 
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."

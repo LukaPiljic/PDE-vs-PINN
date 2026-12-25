@@ -14,12 +14,13 @@ CMakeUserPresets.json
 .venv/
 __pycache__/
 .pytest_cache/
+.ruff_cache/
 *.egg-info/
 
 
 # Generated data
 *.npy
-!**/tests/data/*.npy
+!**/tests/data/**/*.npy
 *.pt
 results/**/raw/
 
