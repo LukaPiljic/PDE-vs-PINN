@@ -1,0 +1,42 @@
+[build-system]
+requires = ["uv_build>=0.13.9,<0.15"]
+build-backend = "uv_build"
+
+[project]
+name = "pdepinn"
+version = "0.1.0"
+description = "Physics-informed neural network and visual app for the 2D Poisson equation"
+requires-python = ">=3.12"
+dependencies = [
+  "matplotlib>=3.11",
+  "numpy>=2.5",
+  "scipy>=1.18",
+  "torch>=2.16",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=9.2",
+  "ruff>=0.17.8",
+]
+
+# The CPU build of PyTorch: without this, Linux downloads about 2 GB of CUDA libraries.
+# To train on a GPU, change "cpu" in the URL to the CUDA version you need (see pytorch.org).
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true # used only for the packages listed in tool.uv.sources
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "NPY"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers"
+markers = ["slow: takes more than a few seconds; skip with -m 'not slow'"]

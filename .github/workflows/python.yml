@@ -1,0 +1,41 @@
+name: Python
+
+# Same minute budget as cpp.yml: only PRs and pushes to main that change the Python side.
+on:
+  pull_request:
+    paths:
+      - "python/**"
+      - ".github/workflows/python.yml"
+  push:
+    branches: [main]
+    paths:
+      - "python/**"
+      - ".github/workflows/python.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: python
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: python/uv.lock
+      # --locked fails if uv.lock does not match pyproject.toml, instead of quietly updating it.
+      - run: uv sync --locked
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+      - run: uv run pytest -m "not slow"
