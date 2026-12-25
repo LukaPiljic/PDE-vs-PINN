@@ -6,11 +6,9 @@
 //
 // Exit codes: 0 converged, 2 not converged (summary.json only), 1 bad input or other error.
 
-#include "pde/field.hpp"
 #include "pde/grid.hpp"
-#include "pde/kernels.hpp"
-#include "pde/lifting.hpp"
 #include "pde/npy.hpp"
+#include "pde/pipeline.hpp"
 #include "pde/problems.hpp"
 #include "pde/solver.hpp"
 #include "pde/summary.hpp"
@@ -19,19 +17,15 @@
 #include <CLI/CLI.hpp>
 
 #include <chrono>
-#include <cmath>
 #include <cstddef>
 #include <exception>
 #include <filesystem>
 #include <format>
 #include <iostream>
 #include <optional>
-#include <stdexcept>
 #include <string>
 
 namespace {
-
-using Clock = std::chrono::steady_clock;
 
 constexpr int exit_converged = 0;
 constexpr int exit_error = 1;
@@ -61,10 +55,6 @@ void add_options(CLI::App& app, CliOptions& options) {
         ->required();
 }
 
-double seconds(Clock::duration duration) {
-    return std::chrono::duration<double>(duration).count();
-}
-
 std::string utc_timestamp() {
     const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
     return std::format("{:%Y-%m-%dT%H:%M:%SZ}", now);
@@ -76,9 +66,7 @@ int solve_and_write(const CliOptions& options) {
     const pde::SolverKind solver = pde::parse_solver(options.solver);
     const pde::Grid grid = pde::Grid::make(options.nx, options.ny.value_or(options.nx));
     const pde::SolverOptions& solver_options = options.solver_options;
-    if (!std::isfinite(solver_options.rtol) || solver_options.rtol <= 0.0) {
-        throw std::invalid_argument("--rtol must be a positive number");
-    }
+    pde::check_options(solver_options);
 
     // Remove the results of an earlier run: if this one fails, they must not look like its output.
     const std::filesystem::path solution_path = options.out_dir / "solution.npy";
@@ -87,18 +75,7 @@ int solve_and_write(const CliOptions& options) {
     std::filesystem::remove(solution_path);
     std::filesystem::remove(summary_path);
 
-    const auto start = Clock::now();
-    const pde::Field2D u_g = pde::boundary_lift(grid, problem);
-    const pde::Field2D b = pde::lifted_rhs(grid, problem);
-    pde::Field2D w(grid);
-
-    const auto setup_done = Clock::now();
-    const pde::SolveResult result = pde::solve(solver, b, w, solver_options);
-
-    const auto solve_done = Clock::now();
-    pde::Field2D u = u_g;
-    pde::axpy(1.0, w, u); // u = w + u_g
-    const auto reconstruct_done = Clock::now();
+    const pde::PipelineResult result = pde::run_pipeline(problem, grid, solver, solver_options);
 
     const pde::RunSummary summary{
         .git_sha = std::string(pde::git_sha()),
@@ -112,18 +89,18 @@ int solve_and_write(const CliOptions& options) {
         .rtol = solver_options.rtol,
         .max_iters = solver_options.max_iters,
         .threads = 1,
-        .iterations = result.iterations,
-        .converged = result.converged,
-        .final_rel_residual = result.final_rel_residual,
-        .error_l2 = pde::error_l2(u, problem.exact),
-        .error_max = pde::error_max(u, problem.exact),
-        .t_setup_s = seconds(setup_done - start),
-        .t_solve_s = seconds(solve_done - setup_done),
-        .t_reconstruct_s = seconds(reconstruct_done - solve_done),
+        .iterations = result.solve.iterations,
+        .converged = result.solve.converged,
+        .final_rel_residual = result.solve.final_rel_residual,
+        .error_l2 = result.error_l2,
+        .error_max = result.error_max,
+        .t_setup_s = result.t_setup_s,
+        .t_solve_s = result.t_solve_s,
+        .t_reconstruct_s = result.t_reconstruct_s,
     };
     // summary.json comes last: once it says "converged": true, solution.npy is complete.
-    if (result.converged) {
-        pde::write_npy(solution_path, u);
+    if (result.solve.converged) {
+        pde::write_npy(solution_path, result.u);
     }
     pde::write_summary_json(summary_path, summary);
 
@@ -131,7 +108,7 @@ int solve_and_write(const CliOptions& options) {
                              summary.problem, summary.nx, summary.ny, summary.solver,
                              summary.converged ? "converged" : "NOT converged", summary.iterations,
                              summary.error_l2, summary.t_solve_s);
-    return result.converged ? exit_converged : exit_not_converged;
+    return result.solve.converged ? exit_converged : exit_not_converged;
 }
 
 } // namespace

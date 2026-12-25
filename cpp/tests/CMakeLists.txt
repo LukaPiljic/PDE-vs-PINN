@@ -9,6 +9,7 @@ add_executable(
         test_kernels.cpp
         test_jacobi.cpp
         test_cg.cpp
+        test_pipeline.cpp
         test_npy.cpp
         test_summary.cpp)
 

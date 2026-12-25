@@ -25,6 +25,9 @@ struct SolverOptions {
     std::function<void(std::size_t iter, const Field2D& w)> on_iteration = nullptr;
 };
 
+// Throws std::invalid_argument unless rtol is a positive number.
+void check_options(const SolverOptions& opt);
+
 struct SolveResult {
     std::size_t iterations = 0;
     bool converged = false;

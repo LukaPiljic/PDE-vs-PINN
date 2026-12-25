@@ -6,11 +6,18 @@
 
 #include "pde/field.hpp"
 
+#include <cmath>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 
 namespace pde {
+
+void check_options(const SolverOptions& opt) {
+    if (!std::isfinite(opt.rtol) || opt.rtol <= 0.0) {
+        throw std::invalid_argument("rtol must be a positive number");
+    }
+}
 
 SolverKind parse_solver(std::string_view name) {
     if (name == "jacobi") {
