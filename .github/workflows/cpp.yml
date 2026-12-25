@@ -75,7 +75,11 @@ jobs:
             ccache-${{ matrix.cxx }}-${{ matrix.preset }}-
       - run: cmake --preset ${{ matrix.preset }} -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
       - run: cmake --build --preset ${{ matrix.preset }}
-      - run: ctest --preset ${{ matrix.preset }}
+      - name: Unit tests
+        run: ctest --preset ${{ matrix.preset }} -LE convergence
+      # --no-tests=error: a broken label must not turn this step into a silent pass.
+      - name: Convergence tests
+        run: ctest --preset ${{ matrix.preset }} -L convergence --no-tests=error
       - run: ccache --show-stats
 
   asan:

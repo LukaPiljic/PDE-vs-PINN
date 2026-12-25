@@ -1,0 +1,68 @@
+//
+// Created by luka-piljic on 24/12/2026.
+//
+
+#include "pde/summary.hpp"
+#include "scratch_dir.hpp"
+
+#include <gtest/gtest.h>
+
+#include <limits>
+#include <string>
+
+using pde::RunSummary;
+
+namespace {
+
+std::string summary_json(const RunSummary& s) {
+    const ScratchDir dir;
+    pde::write_summary_json(dir.path() / "summary.json", s);
+    return read_file(dir.path() / "summary.json");
+}
+
+void expect_contains(const std::string& json, const std::string& text) {
+    EXPECT_NE(json.find(text), std::string::npos) << text << " is missing in\n" << json;
+}
+
+} // namespace
+
+TEST(Summary, ContainsAllKeys) {
+    const std::string json = summary_json({});
+    for (const char* key :
+         {"git_sha", "compiler", "build_type", "timestamp_utc", "problem", "solver", "nx", "ny",
+          "rtol", "max_iters", "threads", "iterations", "converged", "final_rel_residual",
+          "error_l2", "error_max", "t_setup_s", "t_solve_s", "t_reconstruct_s"}) {
+        expect_contains(json, "\"" + std::string(key) + "\": ");
+    }
+}
+
+TEST(Summary, WritesValues) {
+    RunSummary s;
+    s.solver = "cg";
+    s.nx = 7;
+    s.ny = 13;
+    s.rtol = 1e-10;
+    s.converged = true;
+    const std::string json = summary_json(s);
+    expect_contains(json, R"("solver": "cg")");
+    expect_contains(json, R"("nx": 7,)");
+    expect_contains(json, R"("ny": 13,)");
+    expect_contains(json, R"("rtol": 1e-10)");
+    expect_contains(json, R"("converged": true)");
+}
+
+TEST(Summary, EscapesStrings) {
+    RunSummary s;
+    s.compiler = "a\"b\\c\nd";
+    expect_contains(summary_json(s), R"("compiler": "a\"b\\c\u000ad")");
+}
+
+// JSON has no NaN or infinity.
+TEST(Summary, NonFiniteBecomesNull) {
+    RunSummary s;
+    s.error_l2 = std::numeric_limits<double>::quiet_NaN();
+    s.error_max = std::numeric_limits<double>::infinity();
+    const std::string json = summary_json(s);
+    expect_contains(json, R"("error_l2": null)");
+    expect_contains(json, R"("error_max": null)");
+}

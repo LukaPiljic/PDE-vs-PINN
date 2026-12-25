@@ -14,7 +14,13 @@ add_library(pde_core STATIC
         include/pde/solver.hpp
         src/solver.cpp
         src/jacobi.cpp
-        src/cg.cpp)
+        src/cg.cpp
+        src/atomic_file.hpp
+        src/atomic_file.cpp
+        include/pde/npy.hpp
+        src/npy.cpp
+        include/pde/summary.hpp
+        src/summary.cpp)
 
 # version.hpp is generated into the build tree (git SHA filled in at configure time).
 set(PDE_GENERATED_INCLUDE_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated/include")
@@ -30,6 +36,8 @@ target_compile_features(pde_core PUBLIC cxx_std_20)
 # PRIVATE: our warnings/sanitizer flags compile pde_core, but do not become
 # compile flags for targets that link pde_core.
 target_link_libraries(pde_core PRIVATE pde_options)
+
+add_subdirectory(apps)
 
 if(PDE_BUILD_TESTS)
   add_subdirectory(tests)
