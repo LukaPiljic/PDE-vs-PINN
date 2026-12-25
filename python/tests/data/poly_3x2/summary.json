@@ -1,0 +1,21 @@
+{
+  "git_sha": "32005df",
+  "compiler": "GNU 13.3.0",
+  "build_type": "Release",
+  "timestamp_utc": "2026-12-25T10:51:51Z",
+  "problem": "poly",
+  "solver": "cg",
+  "nx": 3,
+  "ny": 2,
+  "rtol": 1e-14,
+  "max_iters": 200000,
+  "threads": 1,
+  "iterations": 2,
+  "converged": true,
+  "final_rel_residual": 1.113953912565949e-16,
+  "error_l2": 9.813077866773595e-18,
+  "error_max": 1.3877787807814457e-17,
+  "t_setup_s": 1.468e-06,
+  "t_solve_s": 3.1e-06,
+  "t_reconstruct_s": 9.6e-08
+}
