@@ -8,6 +8,7 @@ add_executable(
         test_lifting.cpp
         test_kernels.cpp
         test_parallel.cpp
+        test_omp.cpp
         test_jacobi.cpp
         test_cg.cpp
         test_pipeline.cpp
