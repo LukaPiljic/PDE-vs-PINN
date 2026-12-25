@@ -1,0 +1,80 @@
+import numpy as np
+import pytest
+
+from pdepinn.app import figures, logic
+
+
+def make_result(method="cg", scale=1.0, iterations=3, frames=None):
+    """A result on a 3 × 2 grid with u = scale * (x + 10y), so no two nodes are equal."""
+    x, y = np.linspace(0, 1, 5), np.linspace(0, 1, 4)
+    u = scale * (x[None, :] + 10 * y[:, None])
+    return logic.FdResult(
+        method=method,
+        problem="poly",
+        x=x,
+        y=y,
+        u=u,
+        error=u / 1000,
+        error_l2=1e-3,
+        error_max=1e-2,
+        time_s=0.1,
+        iterations=iterations,
+        converged=True,
+        residual_history=list(np.geomspace(0.5, 1e-8, iterations)),
+        frames=frames or [(iterations, u)],
+    )
+
+
+# RF 5. The grid is not square, so a transposed map has the wrong shape.
+@pytest.mark.parametrize("build, field", [(figures.heatmap, "u"), (figures.error_map, "error")])
+def test_heatmap_orientation(build, field):
+    result = make_result()
+    figure = build(result)
+    (trace,) = figure.data
+    np.testing.assert_array_equal(trace.z, getattr(result, field))
+    np.testing.assert_array_equal(trace.x, result.x)
+    np.testing.assert_array_equal(trace.y, result.y)
+    assert not trace.transpose
+    assert tuple(figure.layout.xaxis.range) == (0, 1)
+    assert tuple(figure.layout.yaxis.range) == (0, 1)  # (1, 0) would put y = 0 at the top
+    assert figure.layout.yaxis.autorange is None
+
+
+def test_residual_plot():
+    jacobi, cg = make_result("jacobi", iterations=60_953), make_result("cg", iterations=207)
+    figure = figures.residual_plot([jacobi, cg])
+    assert figure.layout.yaxis.type == "log"
+    assert [trace.name for trace in figure.data] == ["Jacobi", "CG"]
+    assert figure.data[0].line.color != figure.data[1].line.color
+    for trace, result in zip(figure.data, [jacobi, cg], strict=True):
+        assert len(trace.x) == len(trace.y) <= 2000
+        # Starts at w = 0, where the relative residual is 1, and keeps the last iteration.
+        assert (trace.x[0], trace.y[0]) == (0, 1)
+        assert (trace.x[-1], trace.y[-1]) == (result.iterations, result.residual_history[-1])
+
+
+# Each point must still belong to its own iteration after thinning.
+def test_residual_plot_keeps_iteration_numbers():
+    result = make_result(iterations=5000)
+    (trace,) = figures.residual_plot([result]).data
+    for iteration, residual in zip(trace.x[1:], trace.y[1:], strict=True):
+        assert residual == result.residual_history[iteration - 1]
+
+
+def test_shared_colour_range():
+    left = make_result("jacobi", scale=1.0)
+    right = make_result("cg", scale=2.0)
+    maps = figures.frame_maps([left, right], 3)
+    ranges = {(figure.data[0].zmin, figure.data[0].zmax) for figure in maps}
+    assert ranges == {(0, right.u.max())}
+
+
+def test_frame_maps_show_the_chosen_iteration():
+    first, last = np.zeros((4, 5)), np.ones((4, 5))
+    result = make_result(iterations=2, frames=[(1, first), (2, last)])
+    (early,) = figures.frame_maps([result], 1)
+    (late,) = figures.frame_maps([result], 64)
+    np.testing.assert_array_equal(early.data[0].z, first)
+    np.testing.assert_array_equal(late.data[0].z, last)
+    assert "iteration 1" in early.layout.title.text
+    assert "converged at 2" in late.layout.title.text
