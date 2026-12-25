@@ -20,6 +20,17 @@ target_link_libraries(pde_tests PRIVATE GTest::gtest_main pde_core pde_options)
 include(GoogleTest)
 gtest_discover_tests(pde_tests)
 
+# The tests that fill the boundary with NaN (RF 2), run again with 4 threads.
+if(PDE_ENABLE_OPENMP)
+  gtest_discover_tests(
+    pde_tests
+    TEST_FILTER "*Ignore*Boundary*"
+    TEST_SUFFIX ".4Threads"
+    TEST_LIST pde_tests_4_threads
+    PROPERTIES ENVIRONMENT OMP_NUM_THREADS=4
+  )
+endif()
+
 # Convergence studies get their own executable and label, so CI can run them as a separate step:
 #   ctest --preset <preset> -L convergence
 add_executable(pde_convergence_tests test_convergence.cpp)
