@@ -45,6 +45,13 @@ endif()
 # compile flags for targets that link pde_core.
 target_link_libraries(pde_core PRIVATE pde_options)
 
+# PUBLIC, unlike the warnings: our headers contain OpenMP code, so targets that include them need
+# the same flag and definition.
+if(PDE_ENABLE_OPENMP)
+  target_link_libraries(pde_core PUBLIC OpenMP::OpenMP_CXX)
+  target_compile_definitions(pde_core PUBLIC PDE_HAVE_OPENMP)
+endif()
+
 if(PDE_BUILD_APPS)
   add_subdirectory(apps)
 endif()

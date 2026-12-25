@@ -67,7 +67,8 @@ Start it from `python/`, because Streamlit looks for its theme there.
 
 ## Quick start
 
-You need CMake 3.28 or newer, Ninja, and GCC 13+ or Clang 17+. The first configure downloads CLI11 and GoogleTest.
+You need CMake 3.28 or newer, Ninja, and GCC 13+ or Clang 17+. Clang also needs its OpenMP runtime (`libomp-18-dev` for
+Clang 18 on Ubuntu). To build without OpenMP, use the `serial` preset. The first configure downloads CLI11 and GoogleTest.
 
 ```bash
 cmake --preset release

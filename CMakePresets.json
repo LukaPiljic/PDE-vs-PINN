@@ -30,6 +30,24 @@
       "cacheVariables": { "PDE_SANITIZE": "ON" }
     },
     {
+      "name": "omp",
+      "displayName": "RelWithDebInfo + OpenMP",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "PDE_ENABLE_OPENMP": "ON"
+      }
+    },
+    {
+      "name": "serial",
+      "displayName": "RelWithDebInfo, no OpenMP",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "PDE_ENABLE_OPENMP": "OFF"
+      }
+    },
+    {
       "name": "ci-base",
       "hidden": true,
       "inherits": "base",
@@ -64,6 +82,8 @@
     { "name": "dev",      "configurePreset": "dev" },
     { "name": "release",  "configurePreset": "release" },
     { "name": "asan",     "configurePreset": "asan" },
+    { "name": "omp",      "configurePreset": "omp" },
+    { "name": "serial",   "configurePreset": "serial" },
     { "name": "ci-gcc",   "configurePreset": "ci-gcc" },
     { "name": "ci-clang", "configurePreset": "ci-clang" },
     { "name": "tidy",     "configurePreset": "tidy" }
@@ -77,6 +97,8 @@
     { "name": "dev",      "inherits": "base", "configurePreset": "dev" },
     { "name": "release",  "inherits": "base", "configurePreset": "release" },
     { "name": "asan",     "inherits": "base", "configurePreset": "asan" },
+    { "name": "omp",      "inherits": "base", "configurePreset": "omp" },
+    { "name": "serial",   "inherits": "base", "configurePreset": "serial" },
     { "name": "ci-gcc",   "inherits": "base", "configurePreset": "ci-gcc" },
     { "name": "ci-clang", "inherits": "base", "configurePreset": "ci-clang" },
     { "name": "tidy",     "inherits": "base", "configurePreset": "tidy" }
@@ -104,6 +126,22 @@
         { "type": "configure", "name": "asan" },
         { "type": "build",     "name": "asan" },
         { "type": "test",      "name": "asan" }
+      ]
+    },
+    {
+      "name": "omp",
+      "steps": [
+        { "type": "configure", "name": "omp" },
+        { "type": "build",     "name": "omp" },
+        { "type": "test",      "name": "omp" }
+      ]
+    },
+    {
+      "name": "serial",
+      "steps": [
+        { "type": "configure", "name": "serial" },
+        { "type": "build",     "name": "serial" },
+        { "type": "test",      "name": "serial" }
       ]
     },
     {

@@ -14,6 +14,12 @@ option(PDE_BUILD_TESTS "Build the unit tests" ON)
 option(PDE_BUILD_APPS "Build the command-line apps" ON)
 option(PDE_BUILD_PYTHON "Build the Python extension (set by python/pyproject.toml)" OFF)
 
+# Called here and not in cpp/, because the imported target is only visible in this directory and
+# below, and every target that links pde_core needs it.
+if(PDE_ENABLE_OPENMP)
+  find_package(OpenMP REQUIRED COMPONENTS CXX)
+endif()
+
 include(FetchContent)
 
 if(PDE_BUILD_APPS)
