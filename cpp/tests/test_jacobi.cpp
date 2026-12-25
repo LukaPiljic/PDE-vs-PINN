@@ -6,6 +6,7 @@
 #include "pde/grid.hpp"
 #include "pde/kernels.hpp"
 #include "pde/lifting.hpp"
+#include "pde/parallel.hpp"
 #include "pde/problems.hpp"
 #include "pde/solver.hpp"
 
@@ -148,7 +149,10 @@ TEST(Jacobi, HookCalledEveryIteration) {
     EXPECT_TRUE(std::ranges::equal(last.data(), w.data()));
 }
 
+// One thread, because a parallel dot can round differently in each run.
 TEST(Jacobi, NoHookNoChange) {
+    const int threads_before = pde::max_threads();
+    pde::set_threads(1);
     const Grid g = Grid::make(7, 13);
     const Field2D b = pde::lifted_rhs(g, pde::make_problem("poly"));
     Field2D w_without(g);
@@ -159,4 +163,5 @@ TEST(Jacobi, NoHookNoChange) {
     EXPECT_EQ(without.iterations, with.iterations);
     EXPECT_EQ(without.residual_history, with.residual_history);
     EXPECT_TRUE(std::ranges::equal(w_without.data(), w_with.data()));
+    pde::set_threads(threads_before);
 }
