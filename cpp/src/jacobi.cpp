@@ -5,6 +5,7 @@
 #include "pde/field.hpp"
 #include "pde/grid.hpp"
 #include "pde/kernels.hpp"
+#include "pde/parallel.hpp"
 #include "pde/solver.hpp"
 
 #include <cassert>
@@ -17,13 +18,16 @@ namespace pde {
 namespace {
 
 // Writes next = w + D⁻¹ r and returns ‖r‖₂, with r = b − A w and D = 2/hx² + 2/hy².
-// The norm belongs to w, not to next.
+// The norm belongs to w, not to next. Like dot, it can differ in the last digits between thread
+// counts; next cannot, because each of its values depends only on w and b.
 double sweep(const Field2D& w, Field2D& next, const Field2D& b) {
     const Grid& g = b.grid();
     const double inv_hx2 = 1.0 / (g.hx * g.hx);
     const double inv_hy2 = 1.0 / (g.hy * g.hy);
     const double inv_d = 1.0 / (2.0 * (inv_hx2 + inv_hy2));
     double sum = 0.0;
+#pragma omp parallel for schedule(static) if (g.interior_size() >= parallel_min_points)            \
+    reduction(+ : sum)
     for (std::size_t j = 1; j <= g.ny; ++j) {
         for (std::size_t i = 1; i <= g.nx; ++i) {
             const double twice_w = 2.0 * w(i, j);

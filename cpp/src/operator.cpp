@@ -6,6 +6,7 @@
 
 #include "pde/field.hpp"
 #include "pde/grid.hpp"
+#include "pde/parallel.hpp"
 
 #include <cassert>
 #include <cstddef>
@@ -20,6 +21,9 @@ void apply_neg_laplacian(const Field2D& u, Field2D& out) {
     const double inv_hx2 = 1.0 / (g.hx * g.hx);
     const double inv_hy2 = 1.0 / (g.hy * g.hy);
 
+    // Threads share only u, which nobody writes. Each one writes its own rows of out, so the
+    // result does not depend on the number of threads.
+#pragma omp parallel for schedule(static) if (g.interior_size() >= parallel_min_points)
     for (std::size_t j = 1; j <= g.ny; ++j) {
         for (std::size_t i = 1; i <= g.nx; ++i) {
             const double twice_u = 2.0 * u(i, j);
