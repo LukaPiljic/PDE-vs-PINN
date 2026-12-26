@@ -113,6 +113,12 @@ Solve solve_with_threads(int n, Solver solver, const Field2D& b, double rtol) {
 
 } // namespace
 
+// The rows are filled in parallel, and none may be left out.
+TEST(Omp, FieldInitValue) {
+    const Field2D f = with_threads(4, [] { return Field2D(large_grid(), 2.5); });
+    EXPECT_TRUE(std::ranges::all_of(f.data(), [](double value) { return value == 2.5; }));
+}
+
 TEST(Omp, DotMatchesSerial) {
     const Field2D a = random_field(large_grid(), 1);
     const Field2D b = random_field(large_grid(), 2);

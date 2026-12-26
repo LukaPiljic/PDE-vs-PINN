@@ -8,10 +8,28 @@
 
 #include <cassert>
 #include <cstddef>
+#include <memory>
+#include <new>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace pde {
+
+// Lets std::vector<double> v(n) skip writing zeros. The operating system places each memory page
+// next to the thread that writes to it first ("first touch"), and Field2D wants to do that
+// itself, in parallel.
+template <class T> struct UninitializedAllocator : std::allocator<T> {
+    template <class U> struct rebind {
+        using other = UninitializedAllocator<U>;
+    };
+
+    template <class U> void construct(U* p) noexcept { ::new (static_cast<void*>(p)) U; }
+
+    template <class U, class... Args> void construct(U* p, Args&&... args) {
+        std::construct_at(p, std::forward<Args>(args)...);
+    }
+};
 
 // Values at every node of a Grid, boundary included: (nx + 2) * (ny + 2) doubles.
 // Row-major with i fastest, so inner loops should run over i.
@@ -42,7 +60,7 @@ public:
 
 private:
     Grid grid_;
-    std::vector<double> data_;
+    std::vector<double, UninitializedAllocator<double>> data_;
 };
 
 // Evaluates fn(x, y) at every node of the grid, boundary included.

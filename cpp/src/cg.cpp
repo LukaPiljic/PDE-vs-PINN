@@ -42,7 +42,9 @@ SolveResult cg(const Field2D& b, Field2D& w, const SolverOptions& opt) {
         xpay(b, -1.0, r);
     };
     compute_residual();
-    Field2D p = r; // search direction; 0 on the boundary, like r
+    // The search direction starts as r. Copying r directly would touch all of p on one thread.
+    Field2D p(g);
+    axpy(1.0, r, p);
     Field2D a_p(g);
     double r_dot_r = dot(r, r);
     double rel_residual = std::sqrt(r_dot_r) / norm_b;
