@@ -1,0 +1,26 @@
+name: Benchmark
+
+# Only started by hand (Actions tab, "Run workflow"). GitHub's machines are shared and noisy, so
+# this checks that the sweep works. Its numbers are not results.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sweep:
+    name: thread sweep
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PDE_MACHINE: github-runner
+      REPS: 3
+    steps:
+      - uses: actions/checkout@v7
+      - run: scripts/sweep_threads.sh 500 1500
+      - uses: actions/upload-artifact@v7
+        with:
+          name: thread-sweep
+          path: results/github-runner/
+          if-no-files-found: error
