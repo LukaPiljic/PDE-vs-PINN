@@ -47,6 +47,10 @@ SolveResult jacobi(const Field2D& b, Field2D& w, const SolverOptions& opt);
 
 SolveResult cg(const Field2D& b, Field2D& w, const SolverOptions& opt);
 
+// An experiment: the same algorithm as cg, but the threads are started once for the whole solve
+// and not once per kernel. Only pde_bench uses it. opt.on_iteration must not throw.
+SolveResult cg_fused(const Field2D& b, Field2D& w, const SolverOptions& opt);
+
 enum class SolverKind : std::uint8_t { Jacobi, CG };
 
 // name is "jacobi" or "cg"; anything else throws std::invalid_argument.

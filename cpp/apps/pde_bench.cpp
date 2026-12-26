@@ -95,21 +95,22 @@ Kernel make_kernel(std::string_view name, const pde::Grid& g) {
             return Call{.bytes = bytes_moved(g, axpy_doubles)};
         };
     }
-    // One call of the last two solves A w = b from w = 0. The time includes CG's own setup
+    // One call of the following kernels solves A w = b from w = 0. The time includes CG's own setup
     // (allocating its fields and the first residual), but the bytes do not.
-    if (name == "cg_iter") {
+    if (name == "cg_iter" || name == "cg_fused") {
         // rtol is out of reach, so that the count is the same for every number of threads.
         // Without refreshes, all iterations do the same work.
         const pde::SolverOptions options{.rtol = 1e-300,
                                          .max_iters = cg_iter_count,
                                          .record_history = false,
                                          .residual_refresh = 0};
-        return [g, options, b = pde::lifted_rhs(g, pde::make_problem("poly"))] {
+        const auto solver = name == "cg_iter" ? pde::cg : pde::cg_fused;
+        return [g, options, solver, b = pde::lifted_rhs(g, pde::make_problem("poly"))] {
             pde::Field2D w(g);
-            const std::size_t n = pde::cg(b, w, options).iterations;
+            const std::size_t n = solver(b, w, options).iterations;
             if (n != cg_iter_count) {
-                throw std::runtime_error(
-                    std::format("cg_iter needs a larger grid: CG stopped after {} iterations", n));
+                throw std::runtime_error(std::format(
+                    "this kernel needs a larger grid: CG stopped after {} iterations", n));
             }
             return Call{.bytes = cg_bytes(g, n, options.residual_refresh), .iterations = n};
         };
@@ -127,7 +128,7 @@ Kernel make_kernel(std::string_view name, const pde::Grid& g) {
         };
     }
     throw std::invalid_argument("unknown kernel '" + std::string(name) +
-                                "', expected apply, dot, axpy, cg_iter or solve");
+                                "', expected apply, dot, axpy, cg_iter, cg_fused or solve");
 }
 
 struct CliOptions {
@@ -179,7 +180,8 @@ std::optional<std::string> environment(const char* name) {
 
 void add_options(CLI::App& app, CliOptions& options) {
     const std::size_t max_count = 1'000'000;
-    app.add_option("--kernel", options.kernel, "apply, dot, axpy, cg_iter or solve")->required();
+    app.add_option("--kernel", options.kernel, "apply, dot, axpy, cg_iter, cg_fused or solve")
+        ->required();
     app.add_option("--nx", options.nx, "Interior points in x and y")
         ->required()
         ->check(CLI::Range(std::size_t{1}, max_count));

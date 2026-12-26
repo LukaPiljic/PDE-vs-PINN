@@ -9,8 +9,8 @@ This project solves the 2D Poisson equation in two ways:
 The goal is to compare both on accuracy, runtime and data
 needs.
 
-> **Status: work in progress.** The serial C++ solver and an app to explore it are complete. OpenMP comes
-> next, then the PINN.
+> **Status: work in progress.** The C++ solver, which can use several threads, and an app to explore it are
+> complete. The PINN comes next.
 
 ## The problem
 
@@ -102,8 +102,8 @@ cd python && uv run pytest       # Python tests
 
 | Path | Contents |
 |---|---|
-| `cpp/` | C++ solver library, the `pde_solve` command-line app and tests |
-| `scripts/` | Convergence sweep and plot |
+| `cpp/` | C++ solver library, the `pde_solve` and `pde_bench` command-line apps, and tests |
+| `scripts/` | Convergence sweep, thread sweep, STREAM and plots |
 | `results/` | Summarised results, one directory per machine and date |
 | `docs/` | Theory and images |
 | `python/` | Solver explorer app and the Python bindings to the C++ solver; the PINN will follow |

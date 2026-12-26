@@ -11,6 +11,7 @@ add_executable(
         test_omp.cpp
         test_jacobi.cpp
         test_cg.cpp
+        test_cg_fused.cpp
         test_pipeline.cpp
         test_npy.cpp
         test_summary.cpp)
@@ -80,7 +81,7 @@ if(Python3_FOUND)
 
   # Very short runs that only check that pde_bench works; real measurements never run in CTest.
   # The number is the bytes-moved model: doubles per interior point (and per CG iteration).
-  foreach(model apply:2 dot:2 axpy:3 cg_iter:14 solve:14)
+  foreach(model apply:2 dot:2 axpy:3 cg_iter:14 cg_fused:14 solve:14)
     string(REPLACE ":" ";" model "${model}")
     list(GET model 0 kernel)
     add_test(

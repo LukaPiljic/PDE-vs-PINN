@@ -2,7 +2,7 @@
 
 Usage: check_bench.py <pde_bench> <out-dir> <kernel> <doubles moved per interior point>
 
-The last argument is per CG iteration for cg_iter and solve.
+The last argument is per CG iteration for cg_iter, cg_fused and solve.
 """
 
 import json
@@ -35,8 +35,8 @@ assert bench["t_median_s"] == statistics.median(times), bench
 
 iterations = bench["iterations"]
 expected_bytes = 8 * doubles * n * n
-if kernel in ("cg_iter", "solve"):
-    assert iterations == 100 if kernel == "cg_iter" else iterations > 0, iterations
+if kernel in ("cg_iter", "cg_fused", "solve"):
+    assert iterations > 0 if kernel == "solve" else iterations == 100, iterations
     expected_bytes *= iterations
 if kernel == "solve":  # an extra apply (2 doubles) at every refresh of the residual
     expected_bytes += iterations // 50 * 8 * 2 * n * n

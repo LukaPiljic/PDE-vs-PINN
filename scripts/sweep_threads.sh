@@ -17,8 +17,8 @@
 #   raw/       one directory per run (ignored by git)
 #
 # Settings, as environment variables:
-#   KERNELS  default: "apply dot axpy cg_iter". "solve" is left out because it does the same work
-#            as cg_iter, but takes very long at the large size.
+#   KERNELS  default: "apply dot axpy cg_iter cg_fused". "solve" is left out because it does the
+#            same work as cg_iter, but takes very long at the large size.
 #   REPS     timed repetitions, default 10
 #   THREADS, OMP_PROC_BIND, OMP_PLACES, PDE_MACHINE: see sweep_common.sh
 
@@ -32,7 +32,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 source scripts/sweep_common.sh
 
-read -ra kernels <<<"${KERNELS:-apply dot axpy cg_iter}"
+read -ra kernels <<<"${KERNELS:-apply dot axpy cg_iter cg_fused}"
 
 bench="build/release/cpp/apps/pde_bench"
 
@@ -62,3 +62,4 @@ for n in "${sizes[@]}"; do
 done
 
 python3 scripts/collect_summaries.py "${out}/raw" "${out}/omp.csv" bench.json
+echo "Next: scripts/run_stream.sh, then uv run scripts/plot_scaling.py ${out}"
