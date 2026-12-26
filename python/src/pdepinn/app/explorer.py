@@ -83,11 +83,11 @@ def compare_tab(n: int, rtol: float) -> None:
         f"Problem poly on a {n} × {n} grid. When n doubles, Jacobi needs about 4 times as many "
         "iterations, CG only about twice as many."
     )
-    cards = st.columns(4)
-    for i, (method, result) in enumerate(results.items()):
+    cards = st.container(horizontal=True)
+    for method, result in results.items():
         name = figures.NAMES[method]
-        cards[2 * i].metric(f"{name} iterations", f"{result.iterations:,}", border=True)
-        cards[2 * i + 1].metric(f"{name} solve time", format_time(result.time_s), border=True)
+        cards.metric(f"{name} iterations", f"{result.iterations:,}", border=True)
+        cards.metric(f"{name} solve time", format_time(result.time_s), border=True)
         warn_if_not_converged(result)
 
     st.plotly_chart(
@@ -100,11 +100,11 @@ def solution_tab(n: int, rtol: float, solver: str) -> None:
     problem = st.selectbox("Problem", ["sine", "poly"], key="problem", width=200)
     result = run(problem, n, solver, rtol)
 
-    cards = st.columns(4)
-    cards[0].metric("Iterations", f"{result.iterations:,}", border=True)
-    cards[1].metric("Solve time", format_time(result.time_s), border=True)
-    cards[2].metric("Largest error", f"{result.error_max:.2e}", border=True)
-    cards[3].metric("Converged", "yes" if result.converged else "no", border=True)
+    cards = st.container(horizontal=True)
+    cards.metric("Iterations", f"{result.iterations:,}", border=True)
+    cards.metric("Solve time", format_time(result.time_s), border=True)
+    cards.metric("Largest error", f"{result.error_max:.2e}", border=True)
+    cards.metric("Converged", "yes" if result.converged else "no", border=True)
     warn_if_not_converged(result)
 
     left, right = st.columns(2)
@@ -124,7 +124,7 @@ def format_rtol(rtol: float) -> str:
 
 
 def format_time(seconds: float) -> str:
-    return f"{seconds:.2f} s" if seconds >= 0.1 else f"{seconds * 1000:.2g} ms"
+    return f"{seconds:.2f} s" if seconds >= 0.0995 else f"{seconds * 1000:.2g} ms"
 
 
 def warn_if_not_converged(result: logic.FdResult) -> None:

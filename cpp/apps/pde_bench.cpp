@@ -181,7 +181,8 @@ std::optional<std::string> environment(const char* name) {
 void add_options(CLI::App& app, CliOptions& options) {
     const std::size_t max_count = 1'000'000;
     app.add_option("--kernel", options.kernel, "apply, dot, axpy, cg_iter, cg_fused or solve")
-        ->required();
+        ->required()
+        ->check(CLI::IsMember({"apply", "dot", "axpy", "cg_iter", "cg_fused", "solve"}));
     app.add_option("--nx", options.nx, "Interior points in x and y")
         ->required()
         ->check(CLI::Range(std::size_t{1}, max_count));
@@ -197,13 +198,13 @@ void add_options(CLI::App& app, CliOptions& options) {
 
 void measure_and_write(const CliOptions& options) {
     const pde::Grid grid = pde::Grid::make(options.nx, options.nx);
-    const Kernel kernel = make_kernel(options.kernel, grid);
 
     // Remove an old result: if this run fails, it must not look like its output.
     const std::filesystem::path path = options.out_dir / "bench.json";
     std::filesystem::create_directories(options.out_dir);
     std::filesystem::remove(path);
 
+    const Kernel kernel = make_kernel(options.kernel, grid); // allocates, so it can fail
     Measurement m = measure(kernel, options);
     const double t_median = median(m.times_s);
     const auto [t_min, t_max] = std::ranges::minmax(m.times_s);

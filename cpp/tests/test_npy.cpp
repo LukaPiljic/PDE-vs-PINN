@@ -9,6 +9,7 @@
 
 #include <gtest/gtest.h>
 
+#include <csignal>
 #include <cstddef>
 #include <cstring>
 #include <filesystem>
@@ -16,6 +17,8 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+#include <sys/resource.h>
 
 using pde::Field2D;
 using pde::Grid;
@@ -91,4 +94,24 @@ TEST(Npy, LeavesNoTemporaryFile) {
     EXPECT_THROW(pde::write_npy(dir.path() / "blocked.npy", make_field()), std::runtime_error);
     const std::filesystem::directory_iterator entries(dir.path());
     EXPECT_EQ(std::distance(begin(entries), end(entries)), 2); // f.npy and blocked.npy
+}
+
+// RF 4: a write that fails half-way, as on a full disk, throws and keeps the old file.
+TEST(Npy, FailedWriteKeepsOldFile) {
+    const ScratchDir dir;
+    const auto path = dir.path() / "f.npy";
+    pde::write_npy(path, make_field());
+    const std::string old_bytes = read_file(path);
+
+    // Files may not grow beyond 1 KiB. Without SIG_IGN, exceeding that would kill the process.
+    rlimit old_limit{};
+    ASSERT_EQ(getrlimit(RLIMIT_FSIZE, &old_limit), 0);
+    const auto old_handler = std::signal(SIGXFSZ, SIG_IGN);
+    const rlimit small{.rlim_cur = 1024, .rlim_max = old_limit.rlim_max};
+    ASSERT_EQ(setrlimit(RLIMIT_FSIZE, &small), 0);
+    EXPECT_THROW(pde::write_npy(path, Field2D(Grid::make(50, 50))), std::runtime_error);
+    setrlimit(RLIMIT_FSIZE, &old_limit);
+    std::signal(SIGXFSZ, old_handler);
+
+    EXPECT_EQ(read_file(path), old_bytes);
 }

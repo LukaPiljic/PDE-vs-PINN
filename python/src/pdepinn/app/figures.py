@@ -35,7 +35,9 @@ def _map(
     )
     figure.update_layout(title=title, margin={"l": 0, "r": 0, "t": 48, "b": 0}, height=420)
     figure.update_xaxes(range=[0, 1], title="x", constrain="domain", showgrid=False)
-    figure.update_yaxes(range=[0, 1], title="y", scaleanchor="x", showgrid=False)
+    figure.update_yaxes(
+        range=[0, 1], title="y", scaleanchor="x", constrain="domain", showgrid=False
+    )
     return figure
 
 
@@ -94,11 +96,11 @@ def residual_plot(results: Sequence[FdResult]) -> go.Figure:
     figure.update_layout(
         title="Relative residual ‖b − Aw‖ / ‖b‖",
         showlegend=False,  # the lines are labelled at their ends
-        margin={"l": 0, "r": 0, "t": 48, "b": 0},
+        # Room for the label of the longest line. In pixels, because the text does not shrink.
+        margin={"l": 0, "r": 140, "t": 48, "b": 0},
         height=380,
     )
-    # Leaves room on the right for the label of the longest line.
     longest = max(result.iterations for result in results)
-    figure.update_xaxes(title="iteration", range=[0, 1.2 * longest], tickformat=",")
+    figure.update_xaxes(title="iteration", range=[0, longest], tickformat=",")
     figure.update_yaxes(type="log", exponentformat="power", dtick=2)
     return figure

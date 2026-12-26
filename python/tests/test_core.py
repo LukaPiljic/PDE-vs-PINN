@@ -92,6 +92,12 @@ def test_bad_input_raises(arguments):
         _core.solve(**{"problem": "poly", **arguments})
 
 
+# ny defaults to nx, so both are wrong here.
+def test_bad_nx_is_reported_as_nx():
+    with pytest.raises(ValueError, match="nx must"):
+        _core.solve("poly", 0)
+
+
 # With 8 iterations the last frame is already a power of two; with 11 it has to be added.
 @pytest.mark.parametrize("max_iters, expected", [(8, [1, 2, 4, 8]), (11, [1, 2, 4, 8, 11])])
 def test_snapshots(max_iters, expected):

@@ -81,7 +81,8 @@ for t in "${threads[@]}"; do
         exit 1
     fi
     # The table rows look like "Triad:   12345.6   0.012   0.011   0.013", with the rate in MB/s.
-    awk -v prefix="${t},${OMP_PROC_BIND},${OMP_PLACES},${array_size}" '
+    # The quotes are for commas, as in OMP_PLACES="{0},{1}".
+    awk -v prefix="${t},\"${OMP_PROC_BIND}\",\"${OMP_PLACES}\",${array_size}" '
         $1 ~ /^(Copy|Scale|Add|Triad):$/ {
             printf "%s,%s,%.4f,%s,%s,%s\n", prefix, tolower(substr($1, 1, length($1) - 1)),
                 $2 / 1000, $3, $4, $5

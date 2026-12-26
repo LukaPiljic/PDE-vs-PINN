@@ -43,14 +43,15 @@ fi
 
 warn_if_busy
 
+rm -rf "${out}/raw" # only this script writes there
+
 # Before the build, so that env.json shows the load from other programs only.
-scripts/capture_env.sh "${out}/env.json"
+scripts/capture_env.sh "${out}/raw/env.json"
 
 # Configuring again also refreshes git_sha.
 cmake --preset release
 cmake --build --preset release --target pde_bench
 
-rm -rf "${out}/raw" # only this script writes there
 echo "Threads: ${threads[*]}. Pinning: ${OMP_PROC_BIND}, ${OMP_PLACES}."
 for n in "${sizes[@]}"; do
     for kernel in "${kernels[@]}"; do
@@ -62,4 +63,5 @@ for n in "${sizes[@]}"; do
 done
 
 python3 scripts/collect_summaries.py "${out}/raw" "${out}/omp.csv" bench.json
+mv "${out}/raw/env.json" "${out}/env.json" # last, so that a failed sweep keeps the old pair
 echo "Next: scripts/run_stream.sh, then uv run scripts/plot_scaling.py ${out}"

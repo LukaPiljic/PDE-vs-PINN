@@ -52,7 +52,8 @@ py::dict solve(const std::string& problem_name, std::int64_t nx, std::optional<s
                bool snapshots) {
     const pde::Problem problem = pde::make_problem(problem_name);
     const pde::SolverKind solver = pde::parse_solver(solver_name);
-    const pde::Grid grid = pde::Grid::make(grid_size("nx", nx), grid_size("ny", ny.value_or(nx)));
+    const std::size_t cols = grid_size("nx", nx); // first, so that nx = 0 is not reported as ny
+    const pde::Grid grid = pde::Grid::make(cols, grid_size("ny", ny.value_or(nx)));
     if (max_iters < 0) {
         throw std::invalid_argument("max_iters must not be negative");
     }
@@ -113,6 +114,7 @@ Returns a dict:
   iterations          number of iterations
   converged           False if max_iters was reached first
   final_rel_residual  ‖b − Aw‖₂ / ‖b‖₂ at the end
+                      (for cg, the true value can be larger close to round-off)
   residual_history    the relative residual after each iteration
   error_l2, error_max difference between u and u_exact
   t_solve_s           time spent in the solver, in seconds

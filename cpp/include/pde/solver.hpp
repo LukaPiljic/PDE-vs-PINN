@@ -31,7 +31,7 @@ void check_options(const SolverOptions& opt);
 struct SolveResult {
     std::size_t iterations = 0;
     bool converged = false;
-    double final_rel_residual = 0.0;      // ‖b − Aw‖₂ / ‖b‖₂
+    double final_rel_residual = 0.0;      // ‖b − Aw‖₂ / ‖b‖₂; for cg see below
     std::vector<double> residual_history; // rel. residual after each iteration (if recorded)
 };
 
@@ -40,8 +40,9 @@ struct SolveResult {
 // initial guess are ignored. b and w must share a grid. Spans taken from w.data() before the
 // call are invalid after it. Not converging is reported in the result, never thrown.
 //
-// cg takes its residuals from the updated r. Between refreshes and close to round-off, these can
-// be slightly smaller than the true ‖b − Aw‖₂ / ‖b‖₂.
+// cg takes its residuals, and so final_rel_residual and converged, from the updated r. Close to
+// round-off (large grids or a very small rtol), the true ‖b − Aw‖₂ / ‖b‖₂ can be several times
+// larger, so it can still be above rtol when converged is true.
 
 SolveResult jacobi(const Field2D& b, Field2D& w, const SolverOptions& opt);
 

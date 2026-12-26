@@ -1,9 +1,14 @@
+import re
+from pathlib import Path
+
 import pdepinn
 
+CMAKE_LISTS = Path(__file__).parents[2] / "CMakeLists.txt"
 
-def test_version_is_a_string():
-    assert isinstance(pdepinn.__version__, str)
-    assert pdepinn.__version__
+
+def test_same_version_as_the_cpp_code():
+    cmake_version = re.search(r"^project\(.* VERSION (\S+)", CMAKE_LISTS.read_text(), re.M)[1]
+    assert pdepinn.__version__ == cmake_version
 
 
 def test_extension_is_built():

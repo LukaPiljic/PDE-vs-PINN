@@ -23,6 +23,7 @@ using pde::Grid;
 using pde::Problem;
 using pde::SolveResult;
 using pde::SolverKind;
+using pde::SolverOptions;
 
 namespace {
 
@@ -218,4 +219,30 @@ TEST(Solve, RunsTheChosenSolver) {
     EXPECT_EQ(pde::solve(SolverKind::CG, b, w_cg, {}).iterations, 1U);
     Field2D w_jacobi(g);
     EXPECT_GT(pde::solve(SolverKind::Jacobi, b, w_jacobi, {}).iterations, 100U);
+}
+
+// "No limit" must work with the history switched on, which is the default.
+TEST(AllSolvers, HugeMaxIters) {
+    const Grid g = Grid::make(7, 13);
+    const Field2D b = pde::lifted_rhs(g, pde::make_problem("poly"));
+    const SolverOptions no_limit{.max_iters = std::numeric_limits<std::size_t>::max()};
+    for (auto* const solver : {pde::jacobi, pde::cg, pde::cg_fused}) {
+        Field2D w(g);
+        EXPECT_TRUE(solver(b, w, no_limit).converged);
+    }
+}
+
+// Starting from the solution, there is nothing left to do.
+TEST(AllSolvers, UseTheInitialGuess) {
+    const Grid g = Grid::make(7, 13);
+    const Field2D b = pde::lifted_rhs(g, pde::make_problem("poly"));
+    for (auto* const solver : {pde::jacobi, pde::cg, pde::cg_fused}) {
+        Field2D w(g);
+        ASSERT_TRUE(solver(b, w, {.rtol = 1e-12}).converged);
+        const Field2D solution = w;
+        const SolveResult again = solver(b, w, {.rtol = 1e-10});
+        EXPECT_TRUE(again.converged);
+        EXPECT_EQ(again.iterations, 0U);
+        EXPECT_TRUE(std::ranges::equal(w.data(), solution.data()));
+    }
 }

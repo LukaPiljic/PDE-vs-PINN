@@ -2,6 +2,8 @@
 
 #include <gtest/gtest.h>
 
+#include <cstddef>
+#include <limits>
 #include <stdexcept>
 
 using pde::Grid;
@@ -32,4 +34,14 @@ TEST(Grid, ThreeByOne) {
 TEST(Grid, RejectsZero) {
     EXPECT_THROW(static_cast<void>(Grid::make(0, 5)), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Grid::make(5, 0)), std::invalid_argument);
+}
+
+// 2³² × 2³² nodes would wrap around to 0, and Field2D would allocate nothing.
+TEST(Grid, RejectsTooManyPoints) {
+    constexpr std::size_t max = std::numeric_limits<std::size_t>::max();
+    EXPECT_THROW(static_cast<void>(Grid::make(4'294'967'294, 4'294'967'294)),
+                 std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Grid::make(max, 1)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Grid::make(1, max)), std::invalid_argument);
+    EXPECT_NO_THROW(static_cast<void>(Grid::make(2'000'000, 1))); // long and thin is fine
 }

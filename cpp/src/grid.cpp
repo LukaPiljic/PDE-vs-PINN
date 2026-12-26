@@ -4,6 +4,8 @@
 
 #include "pde/grid.hpp"
 
+#include <cstddef>
+#include <limits>
 #include <stdexcept>
 
 namespace pde {
@@ -12,6 +14,12 @@ Grid Grid::make(std::size_t nx, std::size_t ny) {
 
     if (nx == 0 || ny == 0) {
         throw std::invalid_argument("Grid::make: nx and ny must be at least 1");
+    }
+
+    // The bytes of a field, boundary included, must not overflow.
+    constexpr std::size_t max_nodes = std::numeric_limits<std::ptrdiff_t>::max() / sizeof(double);
+    if (nx > max_nodes - 2 || ny > max_nodes - 2 || nx + 2 > max_nodes / (ny + 2)) {
+        throw std::invalid_argument("Grid::make: too many points");
     }
 
     return Grid{

@@ -29,12 +29,19 @@ target_link_libraries(pde_convergence_tests PRIVATE GTest::gtest_main pde_core p
 
 gtest_discover_tests(pde_convergence_tests PROPERTIES LABELS convergence)
 
+# All tests below run the apps.
+if(NOT PDE_BUILD_APPS)
+  return()
+endif()
+
 # Runs pde_solve and checks the exit code and the files in its output directory:
-#   pde_add_cli_test(<name> EXIT_CODE <n> [FILES <file>...] [STALE] [THREADS <n>] ARGS <arg>...)
-# FILES in alphabetical order. STALE starts with an old solution.npy in the output directory.
-# THREADS is the thread count that summary.json must contain.
+#   pde_add_cli_test(<name> EXIT_CODE <n> [FILES <file>...] [STALE] [BLOCKED] [THREADS <n>]
+#                    [NX <n> NY <n>] ARGS <arg>...)
+# FILES in alphabetical order. STALE starts with an old solution.npy and summary.json in the output
+# directory. BLOCKED makes writing solution.npy fail. THREADS is the thread count that summary.json
+# must contain. NX and NY are the grid size that summary.json and solution.npy must have.
 function(pde_add_cli_test name)
-  cmake_parse_arguments(PARSE_ARGV 1 arg "STALE" "EXIT_CODE;THREADS" "FILES;ARGS")
+  cmake_parse_arguments(PARSE_ARGV 1 arg "STALE;BLOCKED" "EXIT_CODE;THREADS;NX;NY" "FILES;ARGS")
   list(JOIN arg_FILES " " files)
   list(JOIN arg_ARGS " " args)
   add_test(
@@ -46,12 +53,20 @@ function(pde_add_cli_test name)
       "-DFILES=${files}"
       "-DARGS=${args}"
       "-DSTALE=${arg_STALE}"
+      "-DBLOCKED=${arg_BLOCKED}"
       "-DTHREADS=${arg_THREADS}"
+      "-DNX=${arg_NX}"
+      "-DNY=${arg_NY}"
       -P "${CMAKE_CURRENT_SOURCE_DIR}/run_cli_test.cmake"
   )
 endfunction()
 
 pde_add_cli_test(Cli.ValidRun EXIT_CODE 0 FILES solution.npy summary.json ARGS --nx 15)
+# RF 1 and 5: a non-square grid, checked without NumPy.
+pde_add_cli_test(Cli.NonSquareGrid EXIT_CODE 0 FILES solution.npy summary.json
+  NX 7 NY 13 ARGS --nx 7 --ny 13)
+pde_add_cli_test(Cli.FailedWriteRemovesOldResults STALE BLOCKED EXIT_CODE 1 FILES solution.npy.tmp
+  ARGS --nx 15)
 pde_add_cli_test(Cli.NotConverged EXIT_CODE 2 FILES summary.json
   ARGS --nx 15 --problem poly --max-iters 3)
 pde_add_cli_test(Cli.NotConvergedRemovesOldSolution STALE EXIT_CODE 2 FILES summary.json

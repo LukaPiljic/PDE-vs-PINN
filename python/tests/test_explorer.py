@@ -69,3 +69,14 @@ def test_results_survive_other_widgets(app):
     assert not app.exception
     after = {card.label: card.value for card in app.metric}
     assert after["Jacobi iterations"] == before["Jacobi iterations"]
+
+
+# Two digits of 99.7 ms would be "1e+02 ms".
+@pytest.mark.parametrize(
+    "seconds, expected",
+    [(0.0123, "12 ms"), (0.0994, "99 ms"), (0.0995, "0.10 s"), (0.0997, "0.10 s"), (1, "1.00 s")],
+)
+def test_format_time(seconds, expected):
+    from pdepinn.app.explorer import format_time  # importing it also runs the app once
+
+    assert format_time(seconds) == expected

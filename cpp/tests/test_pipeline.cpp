@@ -49,6 +49,20 @@ TEST(Pipeline, AddsBoundaryValuesBack) {
     EXPECT_LT(result.error_max, 1e-10);
 }
 
+// RF 1. sine, poly and the problem above cannot notice x and y swapped in f, but f = -6x - 2 can.
+// The stencil is exact for u = x³ + y².
+TEST(Pipeline, RhsUsesXAndYInOrder) {
+    const auto exact = [](double x, double y) { return (x * x * x) + (y * y); };
+    const Problem problem{.name = "cubic",
+                          .exact = exact,
+                          .rhs = [](double x, double /*y*/) { return (-6.0 * x) - 2.0; },
+                          .boundary = exact};
+    const PipelineResult result =
+        pde::run_pipeline(problem, Grid::make(7, 13), SolverKind::CG, {.rtol = 1e-12});
+    EXPECT_TRUE(result.solve.converged);
+    EXPECT_LT(result.error_l2, 1e-10);
+}
+
 TEST(Pipeline, NotConvergedIsReported) {
     const PipelineResult result = pde::run_pipeline(pde::make_problem("poly"), Grid::make(7, 13),
                                                     SolverKind::Jacobi, {.max_iters = 3});

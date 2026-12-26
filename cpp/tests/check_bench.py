@@ -7,6 +7,7 @@ The last argument is per CG iteration for cg_iter, cg_fused and solve.
 
 import json
 import os
+import resource
 import shutil
 import statistics
 import subprocess
@@ -50,3 +51,16 @@ for arguments in (["--kernel", kernel, "--reps", "0"], ["--kernel", "foo"]):
     command = [pde_bench, "--nx", str(n), *arguments, "--out-dir", bad_dir]
     bad = subprocess.run(command, capture_output=True, text=True)
     assert bad.returncode == 1 and bad.stderr and not bad_dir.exists(), bad
+
+
+# Out of memory: the old bench.json must not survive. The limit makes the allocation fail even where
+# the system would promise 8 TB. AddressSanitizer cannot run with it, but refuses such sizes itself.
+def limit_memory():
+    if b"__asan_init" not in Path(pde_bench).read_bytes():
+        resource.setrlimit(resource.RLIMIT_AS, (2**32, 2**32))
+
+
+command = [pde_bench, "--kernel", kernel, "--nx", "1000000", "--out-dir", out_dir]
+failed = subprocess.run(command, capture_output=True, text=True, preexec_fn=limit_memory)
+assert failed.returncode == 1 and failed.stderr, failed
+assert not (out_dir / "bench.json").exists(), "the old bench.json is still there"

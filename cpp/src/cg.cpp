@@ -8,6 +8,7 @@
 #include "pde/operator.hpp"
 #include "pde/solver.hpp"
 
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <cstddef>
@@ -28,7 +29,8 @@ SolveResult cg(const Field2D& b, Field2D& w, const SolverOptions& opt) {
         return result;
     }
     if (opt.record_history) {
-        result.residual_history.reserve(opt.max_iters);
+        // max_iters can be huge, for "no limit".
+        result.residual_history.reserve(std::min<std::size_t>(opt.max_iters, 200'000));
     }
 
     // Keep only the interior of the initial guess, so that w is 0 on the boundary.

@@ -41,6 +41,9 @@ jobs:
         working-directory: python
     steps:
       - uses: actions/checkout@v7
+      # The bindings are C++, but cpp.yml does not run when only they change.
+      - run: pipx run pre-commit run clang-format --all-files --show-diff-on-failure
+        working-directory: ${{ github.workspace }}
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
