@@ -15,11 +15,12 @@ def test_run_returns_plain_data():
     assert result.u.shape == result.error.shape == (17, 17)
     np.testing.assert_array_equal(result.x, np.linspace(0, 1, 17))
     np.testing.assert_array_equal(result.y, np.linspace(0, 1, 17))
-    assert result.error_l2 == raw["error_l2"]
-    assert result.error_max == raw["error_max"]
+    # Two separate solves: with several threads they can differ by round-off.
+    assert result.error_l2 == pytest.approx(raw["error_l2"], rel=1e-10)
+    assert result.error_max == pytest.approx(raw["error_max"], rel=1e-10)
     assert result.iterations == raw["iterations"]
     assert result.converged == raw["converged"]
-    assert result.residual_history == raw["residual_history"]
+    assert result.residual_history == pytest.approx(raw["residual_history"], abs=1e-12)
     assert result.time_s > 0
 
 
