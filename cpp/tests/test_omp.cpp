@@ -208,6 +208,23 @@ TEST(Omp, CgMatchesSerial) {
     EXPECT_LT(pde::norm_max(difference), 1e-10);
 }
 
+// The same algorithm with the threads started only once, so only the order of the sums differs.
+TEST(Omp, CgFusedMatchesCg) {
+    const Field2D b = pde::sample(large_grid(), eigenvector_sum);
+    const Solve expected = solve_with_threads(1, pde::cg, b, 1e-6);
+    ASSERT_TRUE(expected.result.converged);
+    EXPECT_GT(expected.result.iterations, 50U); // includes a refresh of the residual
+    for (const int threads : {1, 4}) {
+        const Solve fused = solve_with_threads(threads, pde::cg_fused, b, 1e-6);
+        ASSERT_TRUE(fused.result.converged) << threads << " threads";
+        EXPECT_LE(fused.result.iterations, expected.result.iterations + 1);
+        EXPECT_LE(expected.result.iterations, fused.result.iterations + 1);
+        Field2D difference = expected.w;
+        pde::axpy(-1.0, fused.w, difference);
+        EXPECT_LT(pde::norm_max(difference), 1e-10) << threads << " threads";
+    }
+}
+
 // Below the cutoff there is only one sum, so even dot gives the same bits. Several seeds, because
 // a parallel sum sometimes rounds to the same value by chance.
 TEST(Omp, SmallGridUsesOneThread) {

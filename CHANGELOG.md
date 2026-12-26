@@ -7,8 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-26
+
+The solver on several threads (milestone 2), and an app to explore it.
+
 ### Added
 
+- OpenMP in the vector kernels, the 5-point operator and both solvers. The number of threads comes from
+  `OMP_NUM_THREADS`. Grids below 250,000 interior points use one thread, because more would make them slower.
+- `serial` CMake preset, which builds without OpenMP.
+- `pde_bench` command-line app. It measures single kernels and whole solves and writes `bench.json`.
+- `cg_fused`, an experimental CG that starts its threads once per solve. Only `pde_bench` uses it.
+- Scripts for a thread sweep, the machine's description, the STREAM benchmark and scaling plots.
+- Manually started GitHub Actions workflow for the thread sweep.
 - Solver explorer, a Streamlit app that compares Jacobi and CG and shows the solution and its error.
 - `pdepinn` Python package. Its extension module `pdepinn._core` calls the C++ solver directly.
 - `on_iteration` hook in `SolverOptions`, called after every iteration.
@@ -16,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `summary.json` contains the number of threads available to the run. Before, it was always 1.
+- `Field2D` fills its memory with the same threads that later work on it.
 - The solvers are about 10 times faster, because the compiler can now inline access to `Field2D` values.
 
 ## [0.1.0] - 2026-12-24
@@ -33,5 +46,6 @@ The serial C++ solver (milestone 1).
 - Unit, convergence and command-line tests, also run with address and undefined-behaviour sanitizers.
 - GitHub Actions workflow with GCC 13, Clang 18, sanitizers, clang-tidy and a format check.
 
-[Unreleased]: https://github.com/LukaPiljic/PDE-vs-PINN/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/LukaPiljic/PDE-vs-PINN/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/LukaPiljic/PDE-vs-PINN/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/LukaPiljic/PDE-vs-PINN/releases/tag/v0.1.0

@@ -16,6 +16,7 @@ add_library(pde_core STATIC
         src/solver.cpp
         src/jacobi.cpp
         src/cg.cpp
+        src/cg_fused.cpp
         include/pde/pipeline.hpp
         src/pipeline.cpp
         src/atomic_file.hpp
