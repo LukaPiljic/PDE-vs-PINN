@@ -77,4 +77,17 @@ if(Python3_FOUND)
       "$<TARGET_FILE:pde_solve>" "${CMAKE_CURRENT_BINARY_DIR}/cli/Npy.NumpyCanRead"
   )
   set_tests_properties(Npy.NumpyCanRead PROPERTIES SKIP_RETURN_CODE 77)
+
+  # Very short runs that only check that pde_bench works; real measurements never run in CTest.
+  # The number is the bytes-moved model: doubles per interior point (and per CG iteration).
+  foreach(model apply:2 dot:2 axpy:3 cg_iter:14 solve:14)
+    string(REPLACE ":" ";" model "${model}")
+    list(GET model 0 kernel)
+    add_test(
+      NAME Bench.${kernel}
+      COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_bench.py"
+        "$<TARGET_FILE:pde_bench>" "${CMAKE_CURRENT_BINARY_DIR}/bench/${kernel}" ${model}
+    )
+    set_tests_properties(Bench.${kernel} PROPERTIES LABELS bench-smoke)
+  endforeach()
 endif()

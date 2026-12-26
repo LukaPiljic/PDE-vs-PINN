@@ -6,6 +6,8 @@
 //
 // Exit codes: 0 converged, 2 not converged (summary.json only), 1 bad input or other error.
 
+#include "metadata.hpp"
+
 #include "pde/grid.hpp"
 #include "pde/npy.hpp"
 #include "pde/parallel.hpp"
@@ -17,7 +19,6 @@
 
 #include <CLI/CLI.hpp>
 
-#include <chrono>
 #include <cstddef>
 #include <exception>
 #include <filesystem>
@@ -56,11 +57,6 @@ void add_options(CLI::App& app, CliOptions& options) {
         ->required();
 }
 
-std::string utc_timestamp() {
-    const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
-    return std::format("{:%Y-%m-%dT%H:%M:%SZ}", now);
-}
-
 int solve_and_write(const CliOptions& options) {
     // Everything that can reject the input comes first, so that a bad call writes nothing.
     const pde::Problem problem = pde::make_problem(options.problem);
@@ -80,8 +76,8 @@ int solve_and_write(const CliOptions& options) {
 
     const pde::RunSummary summary{
         .git_sha = std::string(pde::git_sha()),
-        .compiler = PDE_COMPILER_ID " " __VERSION__,
-        .build_type = PDE_BUILD_TYPE,
+        .compiler = compiler(),
+        .build_type = build_type(),
         .timestamp_utc = utc_timestamp(),
         .problem = options.problem,
         .solver = options.solver,

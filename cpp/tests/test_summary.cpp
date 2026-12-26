@@ -10,6 +10,7 @@
 #include <limits>
 #include <string>
 
+using pde::BenchSummary;
 using pde::RunSummary;
 
 namespace {
@@ -18,6 +19,12 @@ std::string summary_json(const RunSummary& s) {
     const ScratchDir dir;
     pde::write_summary_json(dir.path() / "summary.json", s);
     return read_file(dir.path() / "summary.json");
+}
+
+std::string bench_json(const BenchSummary& s) {
+    const ScratchDir dir;
+    pde::write_bench_json(dir.path() / "bench.json", s);
+    return read_file(dir.path() / "bench.json");
 }
 
 void expect_contains(const std::string& json, const std::string& text) {
@@ -65,4 +72,40 @@ TEST(Summary, NonFiniteBecomesNull) {
     const std::string json = summary_json(s);
     expect_contains(json, R"("error_l2": null)");
     expect_contains(json, R"("error_max": null)");
+}
+
+TEST(BenchSummary, ContainsAllKeys) {
+    const std::string json = bench_json({});
+    for (const char* key : {"git_sha",
+                            "compiler",
+                            "build_type",
+                            "timestamp_utc",
+                            "threads",
+                            "omp_proc_bind",
+                            "omp_places",
+                            "kernel",
+                            "nx",
+                            "ny",
+                            "warmup",
+                            "reps",
+                            "calls_per_rep",
+                            "iterations",
+                            "bytes_per_call",
+                            "t_median_s",
+                            "t_min_s",
+                            "t_max_s",
+                            "bandwidth_gb_per_s",
+                            "times_s"}) {
+        expect_contains(json, "\"" + std::string(key) + "\": ");
+    }
+}
+
+TEST(BenchSummary, WritesListsAndMissingValues) {
+    BenchSummary s;
+    expect_contains(bench_json(s), R"("omp_places": null)");
+    expect_contains(bench_json(s), R"("times_s": [])");
+    s.omp_places = "cores";
+    s.times_s = {0.5, 0.25};
+    expect_contains(bench_json(s), R"("omp_places": "cores")");
+    expect_contains(bench_json(s), R"("times_s": [0.5, 0.25])");
 }

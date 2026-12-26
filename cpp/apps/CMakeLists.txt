@@ -1,9 +1,11 @@
-add_executable(pde_solve pde_solve.cpp)
+foreach(app pde_solve pde_bench)
+  add_executable(${app} ${app}.cpp)
 
-target_link_libraries(pde_solve PRIVATE CLI11::CLI11 pde_core pde_options)
+  target_link_libraries(${app} PRIVATE CLI11::CLI11 pde_core pde_options)
 
-# Recorded in summary.json.
-target_compile_definitions(pde_solve PRIVATE
-  PDE_COMPILER_ID="${CMAKE_CXX_COMPILER_ID}"
-  PDE_BUILD_TYPE="$<CONFIG>"
-)
+  # Recorded in summary.json and bench.json.
+  target_compile_definitions(${app} PRIVATE
+    PDE_COMPILER_ID="${CMAKE_CXX_COMPILER_ID}"
+    PDE_BUILD_TYPE="$<CONFIG>"
+  )
+endforeach()

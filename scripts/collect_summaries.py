@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
-"""Collect every summary.json below a directory into one CSV, one row per run.
+"""Collect all JSON results of one kind below a directory into one CSV, one row per run.
 
-Usage: collect_summaries.py <directory> <output.csv>
+Usage: collect_summaries.py <directory> <output.csv> [summary.json | bench.json]
+
+The default is summary.json, written by pde_solve. bench.json comes from pde_bench. Its list of
+single times is left out of the CSV.
 """
 
 import csv
@@ -9,15 +12,22 @@ import json
 import sys
 from pathlib import Path
 
+SORT_KEYS = {
+    "summary.json": ("problem", "solver", "nx", "ny"),
+    "bench.json": ("nx", "kernel", "threads"),
+}
+
 
 def main() -> None:
     directory, output = Path(sys.argv[1]), Path(sys.argv[2])
-    rows = [json.loads(path.read_text()) for path in directory.glob("**/summary.json")]
+    name = sys.argv[3] if len(sys.argv) > 3 else "summary.json"
+    rows = [json.loads(path.read_text()) for path in directory.glob(f"**/{name}")]
     if not rows:
-        sys.exit(f"error: no summary.json found below {directory}")
-    rows.sort(key=lambda row: (row["problem"], row["solver"], row["nx"], row["ny"]))
+        sys.exit(f"error: no {name} found below {directory}")
+    rows.sort(key=lambda row: [row[key] for key in SORT_KEYS[name]])
+    columns = [key for key, value in rows[0].items() if not isinstance(value, list)]
     with output.open("w", newline="") as file:
-        writer = csv.DictWriter(file, fieldnames=list(rows[0]), lineterminator="\n")
+        writer = csv.DictWriter(file, columns, extrasaction="ignore", lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
     print(f"Wrote {len(rows)} runs to {output}")
