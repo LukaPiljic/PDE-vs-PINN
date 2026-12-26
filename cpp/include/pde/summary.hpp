@@ -24,7 +24,7 @@ struct RunSummary {
     std::size_t ny = 0;
     double rtol = 0.0;
     std::size_t max_iters = 0;
-    std::size_t threads = 1;
+    std::size_t threads = 1; // available to the run; small grids use only one (parallel.hpp)
     // Result
     std::size_t iterations = 0;
     bool converged = false;

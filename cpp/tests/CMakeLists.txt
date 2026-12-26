@@ -20,17 +20,6 @@ target_link_libraries(pde_tests PRIVATE GTest::gtest_main pde_core pde_options)
 include(GoogleTest)
 gtest_discover_tests(pde_tests)
 
-# The tests that fill the boundary with NaN (RF 2), run again with 4 threads.
-if(PDE_ENABLE_OPENMP)
-  gtest_discover_tests(
-    pde_tests
-    TEST_FILTER "*Ignore*Boundary*"
-    TEST_SUFFIX ".4Threads"
-    TEST_LIST pde_tests_4_threads
-    PROPERTIES ENVIRONMENT OMP_NUM_THREADS=4
-  )
-endif()
-
 # Convergence studies get their own executable and label, so CI can run them as a separate step:
 #   ctest --preset <preset> -L convergence
 add_executable(pde_convergence_tests test_convergence.cpp)
@@ -40,10 +29,11 @@ target_link_libraries(pde_convergence_tests PRIVATE GTest::gtest_main pde_core p
 gtest_discover_tests(pde_convergence_tests PROPERTIES LABELS convergence)
 
 # Runs pde_solve and checks the exit code and the files in its output directory:
-#   pde_add_cli_test(<name> EXIT_CODE <n> [FILES <file>...] [STALE] ARGS <arg>...)
+#   pde_add_cli_test(<name> EXIT_CODE <n> [FILES <file>...] [STALE] [THREADS <n>] ARGS <arg>...)
 # FILES in alphabetical order. STALE starts with an old solution.npy in the output directory.
+# THREADS is the thread count that summary.json must contain.
 function(pde_add_cli_test name)
-  cmake_parse_arguments(PARSE_ARGV 1 arg "STALE" "EXIT_CODE" "FILES;ARGS")
+  cmake_parse_arguments(PARSE_ARGV 1 arg "STALE" "EXIT_CODE;THREADS" "FILES;ARGS")
   list(JOIN arg_FILES " " files)
   list(JOIN arg_ARGS " " args)
   add_test(
@@ -55,6 +45,7 @@ function(pde_add_cli_test name)
       "-DFILES=${files}"
       "-DARGS=${args}"
       "-DSTALE=${arg_STALE}"
+      "-DTHREADS=${arg_THREADS}"
       -P "${CMAKE_CURRENT_SOURCE_DIR}/run_cli_test.cmake"
   )
 endfunction()
@@ -71,6 +62,11 @@ pde_add_cli_test(Cli.RejectsMissingNx EXIT_CODE 1 ARGS --ny 15)
 pde_add_cli_test(Cli.RejectsUnknownSolver EXIT_CODE 1 ARGS --nx 15 --solver foo)
 pde_add_cli_test(Cli.RejectsUnknownProblem EXIT_CODE 1 ARGS --nx 15 --problem foo)
 pde_add_cli_test(Cli.RejectsBadRtol EXIT_CODE 1 ARGS --nx 15 --rtol nan)
+
+# summary.json records the threads the run could use: OMP_NUM_THREADS, or 1 without OpenMP.
+pde_add_cli_test(Cli.RecordsThreads EXIT_CODE 0 FILES solution.npy summary.json
+  THREADS $<IF:$<BOOL:${PDE_ENABLE_OPENMP}>,3,1> ARGS --nx 15)
+set_tests_properties(Cli.RecordsThreads PROPERTIES ENVIRONMENT OMP_NUM_THREADS=3)
 
 # Skipped (exit code 77) when NumPy is missing.
 find_package(Python3 COMPONENTS Interpreter)

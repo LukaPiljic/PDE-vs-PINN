@@ -1,10 +1,11 @@
 # Runs pde_solve once and checks its exit code and output files.
 #
 #   cmake -DPDE_SOLVE=<exe> -DOUT_DIR=<dir> -DEXIT_CODE=<n> -DFILES=<names> -DARGS=<args>
-#         -DSTALE=<bool> -P run_cli_test.cmake
+#         -DSTALE=<bool> -DTHREADS=<n> -P run_cli_test.cmake
 #
 # FILES and ARGS are separated by spaces. FILES must match the contents of OUT_DIR exactly.
 # STALE puts an old solution.npy into OUT_DIR before the run.
+# THREADS, if not empty, is the thread count that summary.json must contain.
 
 cmake_minimum_required(VERSION 3.28)
 
@@ -41,5 +42,9 @@ if("summary.json" IN_LIST files)
   string(JSON converged GET "${json}" converged) # ON or OFF
   if((EXIT_CODE EQUAL 0 AND NOT converged) OR (EXIT_CODE EQUAL 2 AND converged))
     message(FATAL_ERROR "\"converged\" is ${converged}, which contradicts the exit code")
+  endif()
+  string(JSON threads GET "${json}" threads)
+  if(NOT THREADS STREQUAL "" AND NOT threads EQUAL THREADS)
+    message(FATAL_ERROR "expected \"threads\" to be ${THREADS} but it is ${threads}")
   endif()
 endif()

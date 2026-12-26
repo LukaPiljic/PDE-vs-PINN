@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cassert>
+#include <cstddef>
 
 #ifdef PDE_HAVE_OPENMP
 #include <omp.h>
@@ -10,6 +11,10 @@ namespace pde {
 
 // The only place that calls omp_* functions. Everything else uses these helpers, so it also
 // compiles without OpenMP.
+
+// Kernels use threads only on grids with at least this many interior points (about 500 × 500).
+// On smaller grids, starting and syncing the threads takes longer than they save.
+inline constexpr std::size_t parallel_min_points = 250'000;
 
 // Number of threads the next parallel region may use; always 1 without OpenMP.
 [[nodiscard]] inline int max_threads() {

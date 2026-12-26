@@ -6,6 +6,7 @@
 
 #include "pde/field.hpp"
 #include "pde/grid.hpp"
+#include "pde/parallel.hpp"
 
 #include <algorithm>
 #include <cassert>
@@ -22,7 +23,8 @@ double dot(const Field2D& a, const Field2D& b) {
     const Grid& g = a.grid();
     assert(b.grid().nx == g.nx && b.grid().ny == g.ny);
     double sum = 0.0;
-#pragma omp parallel for schedule(static) reduction(+ : sum)
+#pragma omp parallel for schedule(static) if (g.interior_size() >= parallel_min_points)            \
+    reduction(+ : sum)
     for (std::size_t j = 1; j <= g.ny; ++j) {
         for (std::size_t i = 1; i <= g.nx; ++i) {
             sum += a(i, j) * b(i, j);
@@ -42,7 +44,8 @@ double norm_l2(const Field2D& a) {
 double norm_max(const Field2D& a) {
     const Grid& g = a.grid();
     double largest = 0.0;
-#pragma omp parallel for schedule(static) reduction(max : largest)
+#pragma omp parallel for schedule(static) if (g.interior_size() >= parallel_min_points)            \
+    reduction(max : largest)
     for (std::size_t j = 1; j <= g.ny; ++j) {
         for (std::size_t i = 1; i <= g.nx; ++i) {
             largest = std::max(largest, std::abs(a(i, j)));
@@ -54,7 +57,7 @@ double norm_max(const Field2D& a) {
 void axpy(double alpha, const Field2D& x, Field2D& y) {
     const Grid& g = y.grid();
     assert(x.grid().nx == g.nx && x.grid().ny == g.ny);
-#pragma omp parallel for schedule(static)
+#pragma omp parallel for schedule(static) if (g.interior_size() >= parallel_min_points)
     for (std::size_t j = 1; j <= g.ny; ++j) {
         for (std::size_t i = 1; i <= g.nx; ++i) {
             y(i, j) += alpha * x(i, j);
@@ -65,7 +68,7 @@ void axpy(double alpha, const Field2D& x, Field2D& y) {
 void xpay(const Field2D& x, double beta, Field2D& y) {
     const Grid& g = y.grid();
     assert(x.grid().nx == g.nx && x.grid().ny == g.ny);
-#pragma omp parallel for schedule(static)
+#pragma omp parallel for schedule(static) if (g.interior_size() >= parallel_min_points)
     for (std::size_t j = 1; j <= g.ny; ++j) {
         for (std::size_t i = 1; i <= g.nx; ++i) {
             y(i, j) = x(i, j) + (beta * y(i, j));

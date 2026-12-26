@@ -8,6 +8,7 @@
 
 #include "pde/grid.hpp"
 #include "pde/npy.hpp"
+#include "pde/parallel.hpp"
 #include "pde/pipeline.hpp"
 #include "pde/problems.hpp"
 #include "pde/solver.hpp"
@@ -88,7 +89,7 @@ int solve_and_write(const CliOptions& options) {
         .ny = grid.ny,
         .rtol = solver_options.rtol,
         .max_iters = solver_options.max_iters,
-        .threads = 1,
+        .threads = static_cast<std::size_t>(pde::max_threads()),
         .iterations = result.solve.iterations,
         .converged = result.solve.converged,
         .final_rel_residual = result.solve.final_rel_residual,
