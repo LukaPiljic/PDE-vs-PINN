@@ -1,18 +1,47 @@
 """pinn-train: trains a PINN and compares it with a run of pde_solve on the same grid.
 
+It writes four files into --out-dir:
+  summary.json  errors, times and all settings. Keys that pde_solve also writes mean the same.
+  u_pinn.npy    the network at all grid points, float64, indexed u[j, i], like solution.npy
+  history.csv   the losses during training, one row per entry of train.History
+  model.pt      the weights (state_dict). build_model with the settings makes the network for them.
+
+The times in summary.json are wall-clock times in seconds:
+  t_train_s  one call of train(): it draws the points, builds the network, runs both optimisers
+             and logs the losses. The same as the last wall_s in history.csv.
+  t_infer_s  one evaluation of the trained network at all (nx + 2)(ny + 2) grid points, from the
+             coordinates to the float64 array. The median of 5 calls, after one that is not timed
+             because the first call is slower.
+Neither contains starting Python, loading the run of pde_solve, computing errors or writing files.
+A PINN needs both to solve one problem. t_infer_s alone is the cost of another grid afterwards.
+
 Exit codes: 0 success, 1 bad input or other error, 2 unknown or malformed flag.
 """
 
 import argparse
+import csv
+import json
+import math
+import statistics
+import subprocess
 import sys
+import time
 from collections.abc import Sequence
-from dataclasses import fields
+from dataclasses import asdict, fields
+from datetime import UTC, datetime
 from pathlib import Path
 
-from pdepinn.evaluate import evaluate
+import numpy as np
+import torch
+from torch import nn
+
+from pdepinn.evaluate import evaluate, predict_on_grid
 from pdepinn.io import FdRun, load_run
 from pdepinn.problems import make_problem
-from pdepinn.train import TrainConfig, train
+from pdepinn.train import History, TrainConfig, train
+
+_OUTPUTS = ("summary.json", "u_pinn.npy", "history.csv", "model.pt")
+_INFER_REPS = 5
 
 # Every field of TrainConfig needs an entry here.
 _HELP = {
@@ -88,13 +117,73 @@ def _load_eval_run(eval_run: Path, out_dir: Path, problem: str) -> FdRun:
     return run
 
 
-def _train_and_evaluate(cfg: TrainConfig, eval_run: Path, out_dir: Path) -> None:
+def _git_sha() -> str:
+    """Return the last commit of the checkout with this file, or "unknown" outside git."""
+    command = ["git", "rev-parse", "--short", "HEAD"]
+    try:
+        result = subprocess.run(
+            command, cwd=Path(__file__).parent, capture_output=True, text=True, check=True
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+    return result.stdout.strip()
+
+
+def _time_inference(model: nn.Module, run: FdRun) -> float:
+    predict_on_grid(model, run.x, run.y)
+    times = []
+    for _ in range(_INFER_REPS):
+        start = time.perf_counter()
+        predict_on_grid(model, run.x, run.y)
+        times.append(time.perf_counter() - start)
+    return statistics.median(times)
+
+
+def _write_history(path: Path, history: History) -> None:
+    columns = vars(history)
+    with path.open("w", newline="") as file:
+        writer = csv.writer(file, lineterminator="\n")
+        writer.writerow(columns)
+        writer.writerows(zip(*columns.values(), strict=True))
+
+
+def _write_summary(path: Path, summary: dict) -> None:
+    """Write one flat JSON object. NaN and infinity become null, because JSON has neither."""
+    values = {
+        key: None if isinstance(value, float) and not math.isfinite(value) else value
+        for key, value in summary.items()
+    }
+    path.write_text(json.dumps(values, indent=2) + "\n")
+
+
+def _train_and_write(cfg: TrainConfig, eval_run: Path, out_dir: Path) -> None:
     run = _load_eval_run(eval_run, out_dir, cfg.problem)
+    # Remove the results of an earlier run: if this one fails, they must not look like its output.
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for name in _OUTPUTS:
+        (out_dir / name).unlink(missing_ok=True)
+
     model, history = train(cfg)
-    errors = evaluate(model, run, make_problem(cfg.problem))
+    summary = {
+        "git_sha": _git_sha(),
+        "timestamp_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        **asdict(cfg),
+        "threads": torch.get_num_threads(),  # the real number, also if cfg.threads is None
+        "nx": run.meta["nx"],
+        "ny": run.meta["ny"],
+        "n_params": sum(p.numel() for p in model.parameters()),
+        **evaluate(model, run, make_problem(cfg.problem)),
+        "t_train_s": history.wall_s[-1],
+        "t_infer_s": _time_inference(model, run),
+    }
+    np.save(out_dir / "u_pinn.npy", predict_on_grid(model, run.x, run.y))
+    _write_history(out_dir / "history.csv", history)
+    torch.save(model.state_dict(), out_dir / "model.pt")
+    _write_summary(out_dir / "summary.json", summary)  # last: once it exists, all files do
+
     print(
-        f"{cfg.problem} {run.meta['nx']}x{run.meta['ny']} pinn: "
-        f"error_l2 = {errors['error_l2']:.3e}, trained in {history.wall_s[-1]:.3g} s"
+        f"{cfg.problem} {summary['nx']}x{summary['ny']} pinn: "
+        f"error_l2 = {summary['error_l2']:.3e}, trained in {summary['t_train_s']:.3g} s"
     )
 
 
@@ -102,7 +191,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Run the command and return its exit code."""
     cfg, eval_run, out_dir = parse_args(argv)
     try:
-        _train_and_evaluate(cfg, eval_run, out_dir)
+        _train_and_write(cfg, eval_run, out_dir)
     except (OSError, RuntimeError, ValueError) as error:  # PyTorch raises RuntimeError
         print(f"error: {error}", file=sys.stderr)
         return 1
