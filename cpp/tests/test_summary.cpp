@@ -49,13 +49,31 @@ TEST(Summary, WritesValues) {
     s.nx = 7;
     s.ny = 13;
     s.rtol = 1e-10;
+    s.max_iters = 500;
+    s.threads = 4;
+    s.iterations = 28;
     s.converged = true;
+    s.final_rel_residual = 0.5;
+    s.error_l2 = 1.5;
+    s.error_max = 2.5;
+    s.t_setup_s = 3.5;
+    s.t_solve_s = 4.5;
+    s.t_reconstruct_s = 5.5;
     const std::string json = summary_json(s);
     expect_contains(json, R"("solver": "cg")");
     expect_contains(json, R"("nx": 7,)");
     expect_contains(json, R"("ny": 13,)");
     expect_contains(json, R"("rtol": 1e-10)");
+    expect_contains(json, R"("max_iters": 500,)");
+    expect_contains(json, R"("threads": 4,)");
+    expect_contains(json, R"("iterations": 28,)");
     expect_contains(json, R"("converged": true)");
+    expect_contains(json, R"("final_rel_residual": 0.5,)");
+    expect_contains(json, R"("error_l2": 1.5,)");
+    expect_contains(json, R"("error_max": 2.5,)");
+    expect_contains(json, R"("t_setup_s": 3.5,)");
+    expect_contains(json, R"("t_solve_s": 4.5,)");
+    expect_contains(json, R"("t_reconstruct_s": 5.5)");
 }
 
 TEST(Summary, EscapesStrings) {

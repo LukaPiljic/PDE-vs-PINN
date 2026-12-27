@@ -9,6 +9,7 @@
 #
 # Output goes to results/<machine>/<date>/pinn/:
 #   pinn.csv    one row per run (commit this)
+#   sweep.txt   JOBS and THREADS, because the times depend on them (commit this)
 #   raw/fd/     the pde_solve run (ignored by git, like all of raw/)
 #   raw/runs/   one directory per training run
 #
@@ -33,7 +34,8 @@ fi
 cmake --preset release
 cmake --build --preset release --target pde_solve
 
-rm -rf "${out}/raw" # only this script writes there
+# Only this script writes there. The old CSV would not match the new runs if this sweep fails.
+rm -rf "${out}/raw" "${out}/pinn.csv"
 build/release/cpp/apps/pde_solve --nx 63 --problem sine --out-dir "${out}/raw/fd"
 
 # Prints the arguments of one run per line. The seed changes last, so that a sweep that was
@@ -43,7 +45,8 @@ runs() {
     for seed in 0 1 2; do
         for sampler in uniform sobol; do
             for bc in "hard" "soft --lam-bc 1" "soft --lam-bc 10" "soft --lam-bc 100"; do
-                echo "--out-dir ${out}/raw/runs/${bc// --lam-bc /}_${sampler}_${seed}" \
+                # xargs splits at spaces, but not inside quotes. PDE_MACHINE may contain spaces.
+                echo "--out-dir \"${out}/raw/runs/${bc// --lam-bc /}_${sampler}_${seed}\"" \
                     "--bc ${bc} --sampler ${sampler} --seed ${seed}"
             done
         done
@@ -53,4 +56,5 @@ runs | xargs -P "${JOBS:-1}" -L 1 uv run --project python pinn-train \
     --eval-run "${out}/raw/fd" --threads "${THREADS:-4}"
 
 python3 scripts/collect_summaries.py "${out}/raw/runs" "${out}/pinn.csv"
+echo "JOBS=${JOBS:-1} THREADS=${THREADS:-4}" >"${out}/sweep.txt"
 echo "Next: uv run --project python scripts/plot_pinn.py ${out}"

@@ -142,6 +142,21 @@ TEST(Omp, NormMaxIsIdentical) {
     EXPECT_EQ(with_threads(4, kernel), with_threads(1, kernel));
 }
 
+// The maximum must win whichever thread finds it and whichever thread finishes last. With random
+// values, every thread has nearly the same maximum, and a missing reduction can go unnoticed.
+TEST(Omp, NormMaxFindsThePeakInEveryRow) {
+    Field2D a(large_grid(), 0.5);
+    std::size_t wrong = 0;
+    for (std::size_t j = 1; j <= large_ny; j += 5) {
+        a(large_nx / 2, j) = 2.0;
+        if (with_threads(4, [&] { return pde::norm_max(a); }) != 2.0) {
+            ++wrong;
+        }
+        a(large_nx / 2, j) = 0.5;
+    }
+    EXPECT_EQ(wrong, 0);
+}
+
 TEST(Omp, AxpyIsIdentical) {
     const Field2D x = random_field(large_grid(), 1);
     const Field2D y = random_field(large_grid(), 2);
@@ -238,6 +253,21 @@ TEST(Omp, SmallGridUsesOneThread) {
 }
 
 // RF 2 with 4 threads. Sums of small whole numbers are exact, so the order does not matter.
+// The other tests here also pass if everything runs on one thread. Four partial sums are rounded
+// differently from one long sum, so among a few fields at least one must give other digits.
+TEST(Omp, LargeGridUsesSeveralThreads) {
+#ifndef PDE_HAVE_OPENMP
+    GTEST_SKIP() << "built without OpenMP";
+#endif
+    bool differs = false;
+    for (std::uint64_t seed = 1; seed <= 10 && !differs; ++seed) {
+        const Field2D a = random_field(large_grid(), seed);
+        const auto kernel = [&] { return pde::dot(a, a); };
+        differs = with_threads(4, kernel) != with_threads(1, kernel);
+    }
+    EXPECT_TRUE(differs);
+}
+
 TEST(Omp, KernelsIgnoreBoundary) {
     const Grid g = large_grid();
     const auto points = static_cast<double>(g.interior_size());

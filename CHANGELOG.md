@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+The PINN (milestone 3).
+
+### Added
+
+- `pinn-train` command. It trains a PINN with Adam and then L-BFGS, and measures its error on the grid of a
+  `pde_solve` run.
+- Hard and soft boundary conditions, and uniform and Sobol points.
+- `pdepinn.io.load_run`, which loads the output of `pde_solve`, and the same error norms as in C++.
+- Scripts for a PINN sweep over boundary conditions, samplers and seeds, and for its table and figures.
+- Tests for the scripts, and one for the whole chain from `pde_solve` to the CSV of a sweep.
+
+### Changed
+
+- CG stops and reports that it did not converge when round-off keeps the residual above `rtol`. Before, it used all
+  iterations. This affects the default `rtol` from about 2000 × 2000 points.
+- The `asan` preset fails on undefined behaviour. Before, it only printed a message.
+
+### Security
+
+- `python/.streamlit/secrets.toml` is ignored by git.
+- GitHub Actions are pinned to commit hashes, and the workflows do not keep the checkout's credentials.
+
 ## [0.2.0] - 2026-12-26
 
 The solver on several threads (milestone 2), and an app to explore it.

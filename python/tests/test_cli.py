@@ -10,8 +10,9 @@ import numpy as np
 import pytest
 import torch
 
+from pdepinn import cli
 from pdepinn.cli import main, parse_args
-from pdepinn.evaluate import predict_on_grid
+from pdepinn.evaluate import l2_error_h, max_error, predict_on_grid
 from pdepinn.io import load_run
 from pdepinn.model import build_model
 from pdepinn.train import TrainConfig
@@ -109,6 +110,13 @@ def test_end_to_end(tmp_path, restore_threads):
     assert summary["n_params"] == (2 * 8 + 8) + (8 * 8 + 8) + (8 + 1)
     assert summary["t_infer_s"] > 0
 
+    # The same norms as in C++, which leave out the boundary.
+    exact = np.sin(np.pi * fd.x) * np.sin(np.pi * fd.y)[:, None]
+    assert summary["error_l2"] == pytest.approx(l2_error_h(u, exact, fd.x, fd.y))
+    assert summary["error_max"] == pytest.approx(max_error(u, exact))
+    assert summary["diff_l2"] == pytest.approx(l2_error_h(u, fd.u, fd.x, fd.y))
+    assert summary["lbfgs_steps_done"] == 5
+
     with (out_dir / "history.csv").open(newline="") as file:
         history = list(csv.DictReader(file))
     assert [row["step"] for row in history] == ["0", "10", "20", "25"]
@@ -120,16 +128,39 @@ def test_end_to_end(tmp_path, restore_threads):
     np.testing.assert_allclose(predict_on_grid(model, fd.x, fd.y), u, rtol=1e-5)
 
 
-# JSON has no NaN. A learning rate this large makes the loss overflow.
-def test_diverged_run_writes_valid_json(tmp_path, restore_threads):
+# Training takes minutes, and the checkout can move on in the meantime.
+def test_git_sha_is_that_of_the_start(tmp_path, monkeypatch, restore_threads):
+    train = cli.train
+    monkeypatch.setattr(cli, "_git_sha", lambda: "before")
+
+    def train_and_commit(cfg):
+        monkeypatch.setattr(cli, "_git_sha", lambda: "after")
+        return train(cfg)
+
+    monkeypatch.setattr(cli, "train", train_and_commit)
+    assert main(["--eval-run", str(FD_RUN), "--out-dir", str(tmp_path), *TINY.split()]) == 0
+    assert json.loads((tmp_path / "summary.json").read_text())["git_sha"] == "before"
+
+
+# JSON has no NaN. A learning rate this large makes the loss overflow. L-BFGS runs in three parts.
+@pytest.mark.parametrize("learning_rate", ["1e10", "1e18", "1e30"])
+def test_diverged_run_writes_valid_json(learning_rate, tmp_path, restore_threads):
     argv = ["--eval-run", str(FD_RUN), "--out-dir", str(tmp_path), *TINY.split()]
-    assert main([*argv, "--adam-lr", "1e18"]) == 0
+    assert main([*argv, "--adam-lr", learning_rate, "--lbfgs-steps", "30"]) == 0
 
     def reject(constant):
         raise AssertionError(f"{constant} is not valid JSON")
 
     summary = json.loads((tmp_path / "summary.json").read_text(), parse_constant=reject)
-    assert summary["error_l2"] is None
+    assert summary["error_l2"] is None or summary["error_l2"] > 1
+
+
+# The CPU build of PyTorch raises an AssertionError here, a CUDA build without a GPU a RuntimeError.
+@pytest.mark.skipif(torch.cuda.is_available(), reason="needs a machine without CUDA")
+def test_missing_gpu_is_reported(tmp_path, capsys):
+    argv = ["--eval-run", str(FD_RUN), "--out-dir", str(tmp_path), *NO_TRAINING]
+    assert main([*argv, "--device", "cuda"]) == 1
+    assert "cannot use device 'cuda'" in capsys.readouterr().err
 
 
 # A failed run must not leave the files of an earlier one behind, as they would look like its own.

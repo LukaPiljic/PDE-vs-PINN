@@ -111,6 +111,16 @@ def test_snapshots(max_iters, expected):
     assert not np.array_equal(result["snapshots"][0][1], result["snapshots"][1][1])
 
 
+# The solver works with w = u - u_g, but frames show u. For poly, both are the same. For sine, u_g
+# is about 1e-16 at x = 1 and y = 1, because sin(π) is not exactly 0 in floating point.
+def test_snapshots_contain_the_boundary_values():
+    result = _core.solve("sine", 15, 7, solver="jacobi", max_iters=8, snapshots=True)
+    boundary = result["u_exact"][-1]
+    assert boundary.any()
+    for _, frame in result["snapshots"]:
+        np.testing.assert_array_equal(frame[-1], boundary)
+
+
 def test_snapshots_of_a_converged_run():
     result = _core.solve("poly", 15, solver="jacobi", snapshots=True)
     assert result["converged"] is True

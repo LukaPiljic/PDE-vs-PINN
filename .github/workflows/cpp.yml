@@ -47,7 +47,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # nothing here pushes
       # Same pinned clang-format hook as the local pre-commit setup.
       - run: pipx run pre-commit run clang-format --all-files --show-diff-on-failure
 
@@ -59,17 +61,20 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { preset: ci-gcc, cxx: g++-13 }
+          # Without NumPy, CTest skips the check that NumPy can read solution.npy.
+          - { preset: ci-gcc, cxx: g++-13, packages: python3-numpy }
           - { preset: ci-clang, cxx: clang++-18, packages: libomp-18-dev }
           - { preset: serial, cxx: g++-13 } # must keep passing without OpenMP
     env:
       OMP_NUM_THREADS: 1
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # nothing here pushes
       - name: Install packages
         run: sudo apt-get install -y ccache ${{ matrix.packages }} || (sudo apt-get update && sudo apt-get install -y ccache ${{ matrix.packages }})
       - name: Restore ccache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .ccache
           key: ccache-${{ matrix.cxx }}-${{ matrix.preset }}-${{ hashFiles('**/CMakeLists.txt', 'cmake/**', 'CMakePresets.json') }}-${{ github.run_id }}
@@ -95,11 +100,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # nothing here pushes
       - name: Install ccache
         run: sudo apt-get install -y ccache || (sudo apt-get update && sudo apt-get install -y ccache)
       - name: Restore ccache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .ccache
           key: ccache-g++-13-asan-${{ hashFiles('**/CMakeLists.txt', 'cmake/**', 'CMakePresets.json') }}-${{ github.run_id }}
@@ -116,11 +123,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # nothing here pushes
       - name: Install ccache and OpenMP
         run: sudo apt-get install -y ccache libomp-18-dev || (sudo apt-get update && sudo apt-get install -y ccache libomp-18-dev)
       - name: Restore ccache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .ccache
           key: ccache-clang++-18-tidy-${{ hashFiles('**/CMakeLists.txt', 'cmake/**', 'CMakePresets.json') }}-${{ github.run_id }}

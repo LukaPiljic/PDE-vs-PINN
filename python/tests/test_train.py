@@ -1,11 +1,13 @@
 """The training loop. The runs are tiny, except for the slow test at the end."""
 
+import math
 from dataclasses import replace
 
 import numpy as np
 import pytest
 import torch
 
+import pdepinn.train as train_module
 from pdepinn.evaluate import l2_error_h
 from pdepinn.problems import make_problem
 from pdepinn.train import TrainConfig, train
@@ -59,7 +61,7 @@ def test_history_steps():
     assert history.step == [0, 10, 20, 25, 35, 40]
     assert history.phase == ["adam"] * 4 + ["lbfgs"] * 2
     assert history.wall_s == sorted(history.wall_s)
-    lengths = {len(column) for column in vars(history).values()}
+    lengths = {len(column) for column in vars(history).values() if isinstance(column, list)}
     assert lengths == {6}
 
 
@@ -76,6 +78,41 @@ def test_same_seed_same_history(bc, deterministic):
     (_, first), (_, second), (_, other) = (train(replace(config, seed=s)) for s in (0, 0, 1))
     assert (first.loss, first.pde, first.bc) == (second.loss, second.pde, second.bc)
     assert first.loss != other.loss
+
+
+# Close to round-off, L-BFGS finds no better point and stays where it is.
+def test_lbfgs_steps_that_were_really_made():
+    _, history = train(replace(TINY, lbfgs_steps=20))
+    assert history.lbfgs_steps_done == 20
+    stuck = replace(TINY, width=8, depth=1, n_int=64, adam_steps=50, lbfgs_steps=600, log_every=100)
+    _, history = train(stuck)
+    assert history.loss[-1] == history.loss[-2]
+    assert 0 < history.lbfgs_steps_done < 200
+
+
+# The line search never ends early for NaN, so L-BFGS would need longer than all of Adam.
+def test_lbfgs_does_not_run_after_a_divergence(monkeypatch):
+    monkeypatch.setattr(torch.optim.LBFGS, "step", lambda *_: pytest.fail("L-BFGS ran"))
+    _, history = train(replace(TINY, adam_steps=20, adam_lr=1e18, lbfgs_steps=60))
+    assert history.step == [0, 20, 70, 80]
+    assert not math.isfinite(history.loss[-1])
+    assert history.lbfgs_steps_done == 0
+
+
+# With the same weights, only the points can change the loss. Otherwise, the seeds of a sweep would
+# all share their points.
+def test_seed_changes_the_points(monkeypatch):
+    build_model = train_module.build_model
+    monkeypatch.setattr(train_module, "build_model", lambda *args: build_model(*args[:3], 0))
+    first, other = (train(replace(TINY, bc="soft", adam_steps=0, seed=s))[1] for s in (0, 1))
+    assert first.pde != other.pde
+    assert first.bc != other.bc
+
+
+def test_sampler_is_used():
+    config = replace(TINY, adam_steps=0)
+    losses = {name: train(replace(config, sampler=name))[1].loss for name in ("uniform", "sobol")}
+    assert losses["uniform"] != losses["sobol"]
 
 
 def test_resampling_changes_the_points():
@@ -97,6 +134,26 @@ def test_bad_input_raises():
         train(replace(TINY, dtype="int32"))
     with pytest.raises(ValueError, match="log_every"):
         train(replace(TINY, log_every=0))
+    with pytest.raises(ValueError, match="device"):
+        train(replace(TINY, device="nonsense"))
+
+
+# range() accepts a negative number of steps and does nothing, and a negative weight rewards errors
+# on the boundary. Without a check, such a run ends normally with a useless result.
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("adam_steps", -1),
+        ("lbfgs_steps", -1),
+        ("resample_every", -1),
+        ("lam_bc", -1.0),
+        ("lam_bc", math.nan),
+        ("lam_bc", math.inf),
+    ],
+)
+def test_negative_or_infinite_settings_raise(name, value):
+    with pytest.raises(ValueError, match=name):
+        train(replace(TINY, **{"adam_steps": 1, name: value}))
 
 
 # Takes a few minutes. Only the number of threads differs from the default, because one thread per

@@ -3,6 +3,7 @@
 #include "pde/kernels.hpp"
 #include "pde/parallel.hpp"
 #include "pde/solver.hpp"
+#include "stall.hpp"
 
 #include <algorithm>
 #include <cassert>
@@ -109,6 +110,8 @@ SolveResult cg_fused(const Field2D& b, Field2D& w, const SolverOptions& opt) {
     double alpha = 0.0;
     double beta = 0.0;
     double rel_residual = 0.0;
+    StallCheck stall_check;
+    bool stalled = false;
     bool refresh = false; // compute r = b − A w in this iteration, instead of updating it
     bool running = true;
 
@@ -152,6 +155,9 @@ SolveResult cg_fused(const Field2D& b, Field2D& w, const SolverOptions& opt) {
                 beta = r_dot_r_new / r_dot_r;
                 r_dot_r = r_dot_r_new;
                 r_dot_r_new = 0.0;
+                if (refresh) {
+                    stalled = stall_check.stalled(r_dot_r, w);
+                }
                 rel_residual = std::sqrt(r_dot_r) / norm_b;
                 if (opt.record_history) {
                     result.residual_history.push_back(rel_residual);
@@ -159,7 +165,7 @@ SolveResult cg_fused(const Field2D& b, Field2D& w, const SolverOptions& opt) {
                 if (opt.on_iteration) {
                     opt.on_iteration(result.iterations, w);
                 }
-                running = rel_residual > opt.rtol && result.iterations < opt.max_iters;
+                running = rel_residual > opt.rtol && result.iterations < opt.max_iters && !stalled;
             }
 
             xpay_nowait(r, beta, p);

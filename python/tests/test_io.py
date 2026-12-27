@@ -58,3 +58,16 @@ def test_solution_of_another_grid_raises(tmp_path):
     shutil.copy(DATA / "sine_7x5" / "solution.npy", tmp_path)
     with pytest.raises(ValueError, match="shape"):
         load_run(tmp_path)
+
+
+# Both can happen when a run was copied to a full disk.
+def test_damaged_run_raises_value_error(tmp_path):
+    shutil.copytree(DATA / "poly_3x2", tmp_path / "npy")
+    (tmp_path / "npy" / "solution.npy").write_bytes(b"")
+    with pytest.raises(ValueError, match="solution.npy"):
+        load_run(tmp_path / "npy")
+
+    shutil.copytree(DATA / "poly_3x2", tmp_path / "json")
+    (tmp_path / "json" / "summary.json").write_text('{"nx": 3}')
+    with pytest.raises(ValueError, match="summary.json.*'ny'.*'problem'"):
+        load_run(tmp_path / "json")

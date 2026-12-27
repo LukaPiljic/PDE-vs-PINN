@@ -23,6 +23,6 @@ Checks: >
 WarningsAsErrors: '*'
 
 # Also check our own headers; third-party (GoogleTest) and generated headers stay out.
-HeaderFilterRegex: '.*/cpp/(include|src|tests)/.*'
+HeaderFilterRegex: '.*/cpp/(apps|include|src|tests)/.*'
 
 FormatStyle: file

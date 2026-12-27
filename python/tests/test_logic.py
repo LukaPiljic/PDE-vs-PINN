@@ -24,11 +24,15 @@ def test_run_returns_plain_data():
     assert result.time_s > 0
 
 
-def test_error_is_abs_difference():
-    result = logic.run("sine", 15, "cg", 1e-8)
-    u_exact = _core.solve("sine", 15)["u_exact"]
-    np.testing.assert_array_equal(result.error, np.abs(result.u - u_exact))
-    assert result.error.max() > 1e-4  # a real discretisation error, not just zeros
+# On sine the discrete solution is too large everywhere. Jacobi, stopped early, is still too small.
+@pytest.mark.parametrize(
+    "problem, solver, rtol, sign", [("sine", "cg", 1e-8, 1), ("poly", "jacobi", 1e-2, -1)]
+)
+def test_error_is_abs_difference(problem, solver, rtol, sign):
+    result = logic.run(problem, 15, solver, rtol)
+    difference = result.u - _core.solve(problem, 15)["u_exact"]
+    assert (sign * difference).max() > 1e-4  # a real error, not just round-off
+    np.testing.assert_array_equal(result.error, np.abs(difference))
 
 
 def test_compare_has_both_solvers():
@@ -38,6 +42,12 @@ def test_compare_has_both_solvers():
         assert result.method == method
         assert result.converged
     assert results["jacobi"].iterations >= 10 * results["cg"].iterations
+
+
+def test_rtol_is_used():
+    loose, tight = (logic.run("poly", 15, "jacobi", rtol) for rtol in (1e-4, 1e-10))
+    assert loose.iterations < tight.iterations
+    assert tight.residual_history[-1] <= 1e-10
 
 
 def test_frames_end_with_the_solution():

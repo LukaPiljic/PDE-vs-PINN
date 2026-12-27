@@ -232,6 +232,50 @@ TEST(AllSolvers, HugeMaxIters) {
     }
 }
 
+// The norm of b is then NaN or infinite. That must not count as converged.
+TEST(AllSolvers, NonFiniteRhsDoesNotConverge) {
+    const Grid g = Grid::make(7, 13);
+    for (const double bad :
+         {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity()}) {
+        Field2D b(g, 1.0);
+        b(3, 5) = bad;
+        for (auto* const solver : {pde::jacobi, pde::cg, pde::cg_fused}) {
+            Field2D w(g);
+            EXPECT_FALSE(solver(b, w, {.max_iters = 10}).converged);
+        }
+    }
+}
+
+// Round-off keeps the true residual above this rtol. Without a check, CG would use all iterations.
+TEST(AllSolvers, CgStopsWhenRtolIsOutOfReach) {
+    const Grid g = Grid::make(127, 127);
+    const Problem p = pde::make_problem("poly");
+    const Field2D b = pde::lifted_rhs(g, p);
+    for (auto* const solver : {pde::cg, pde::cg_fused}) {
+        Field2D w(g);
+        const SolveResult result = solver(b, w, {.rtol = 1e-15, .max_iters = 10'000});
+        EXPECT_FALSE(result.converged);
+        EXPECT_LT(result.iterations, 5'000);
+        EXPECT_LT(pde::error_max(w, p.exact), 1e-13); // as good as it gets
+    }
+}
+
+// The residual of CG first grows, here for more than 20 iterations. That is not a stall, even if
+// every iteration refreshes the residual.
+TEST(AllSolvers, CgKeepsGoingWhileTheResidualGrows) {
+    const Grid g = Grid::make(127, 127);
+    const Field2D b = pde::lifted_rhs(g, pde::make_problem("poly"));
+    for (auto* const solver : {pde::cg, pde::cg_fused}) {
+        Field2D w(g);
+        const SolveResult result = solver(b, w, {.residual_refresh = 1});
+        ASSERT_GT(result.iterations, 30U);
+        for (std::size_t k = 0; k < 30; ++k) {
+            EXPECT_GT(result.residual_history[k], 1.0); // where it started
+        }
+        EXPECT_TRUE(result.converged);
+    }
+}
+
 // Starting from the solution, there is nothing left to do.
 TEST(AllSolvers, UseTheInitialGuess) {
     const Grid g = Grid::make(7, 13);

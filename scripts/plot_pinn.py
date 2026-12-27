@@ -57,7 +57,11 @@ def load_history(path: Path) -> History:
         rows = list(csv.DictReader(file))
     kinds = {"step": int, "phase": str}
     return History(
-        **{f.name: [kinds.get(f.name, float)(row[f.name]) for row in rows] for f in fields(History)}
+        **{
+            f.name: [kinds.get(f.name, float)(row[f.name]) for row in rows]
+            for f in fields(History)
+            if f.name in rows[0]  # lbfgs_steps_done is not a column, but in summary.json
+        }
     )
 
 
@@ -67,8 +71,11 @@ def print_table(configs: dict[tuple[str, str], list[Run]], best: tuple[str, str]
     for config, runs in configs.items():
         cells = []
         for column in ("error_l2", "error_max"):
-            errors = [float(run[column] or "nan") for run in runs]  # empty if training diverged
-            cells.append(f"{mean(errors):.2e} ± {stdev(errors):.1e}")
+            if all(run[column] for run in runs):
+                errors = [float(run[column]) for run in runs]
+                cells.append(f"{mean(errors):.2e} ± {stdev(errors):.1e}")
+            else:  # no error if the training of a seed diverged
+                cells.append("diverged")
         if config == best:
             cells = [f"**{cell}**" for cell in cells]
         print(f"| {config[0]} | {SAMPLERS[config[1]]} | {cells[0]} | {cells[1]} |")

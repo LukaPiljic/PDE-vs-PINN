@@ -7,7 +7,8 @@
 Usage: uv run scripts/plot_convergence.py results/<machine>/<date>/convergence [--out plot.png]
 
 Left:  error against h, from sine. poly is solved exactly, so its error is only round-off.
-Right: iterations against h, from poly. On sine, CG needs 1 iteration whatever h is.
+Right: iterations against h, from poly. On sine, CG needs only 1 iteration, or a few on fine grids
+       because of round-off, so there is no slope to fit.
 """
 
 import argparse

@@ -43,6 +43,10 @@ struct SolveResult {
 // cg takes its residuals, and so final_rel_residual and converged, from the updated r. Close to
 // round-off (large grids or a very small rtol), the true ‖b − Aw‖₂ / ‖b‖₂ can be several times
 // larger, so it can still be above rtol when converged is true.
+//
+// The smallest residual that round-off allows grows with the grid: about 4e-10 at 2047 × 2047, so
+// the default rtol is out of reach there. cg then stops before max_iters and reports that it did
+// not converge, unless residual_refresh is 0, which hides the problem.
 
 SolveResult jacobi(const Field2D& b, Field2D& w, const SolverOptions& opt);
 
