@@ -1,12 +1,14 @@
-"""Run the comparison of finite differences (FD) and the PINN, as listed in experiments/m4.toml.
+"""Run all runs of pde_solve and pinn-train that a file in experiments/ lists.
 
 Usage: uv run --project python scripts/run_experiments.py [--config FILE] [--out-dir DIR]
+
+The default file is m4.toml, the comparison of finite differences (FD) and the PINN.
 
 Builds pde_solve with the release preset, starts pde_solve or pinn-train once for every run, and
 collects all results. It computes nothing itself. The runs take hours, and other programs make the
 times too large, so use a quiet machine.
 
-Output goes to results/<machine>/<date>/m4/:
+Output goes to results/<machine>/<date>/<name of the file, such as m4>/:
   results.csv  one row per run, see pdepinn.report.collect (commit this)
   env.json     the machine, see capture_env.sh (commit this)
   raw/         one directory per run (ignored by git)
@@ -146,12 +148,12 @@ def warn_about_conditions() -> None:
 
 def main(argv: Sequence[str] | None = None) -> None:
     machine = os.environ.get("PDE_MACHINE") or socket.gethostname().split(".")[0]
-    default_out = ROOT / "results" / machine / date.today().isoformat() / "m4"
-    parser = argparse.ArgumentParser(description="Run the comparison between FD and the PINN")
+    today = ROOT / "results" / machine / date.today().isoformat()
+    parser = argparse.ArgumentParser(description="Run all runs that a configuration lists")
     parser.add_argument("--config", type=Path, default=ROOT / "experiments" / "m4.toml")
-    parser.add_argument("--out-dir", type=Path, default=default_out, help="default: %(default)s")
+    parser.add_argument("--out-dir", type=Path, help=f"default: {today}/<name of the config>")
     args = parser.parse_args(argv)
-    out = args.out_dir
+    out = args.out_dir or today / args.config.stem
     config = tomllib.loads(args.config.read_text())
 
     warn_about_conditions()

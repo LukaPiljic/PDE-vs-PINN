@@ -175,6 +175,50 @@ def test_plot_error_vs_time(tmp_path):
     assert (tmp_path / "error_vs_time.png").stat().st_size > 0
 
 
+def write_pinn_results(directory: Path, runs: list[dict]) -> None:
+    """Write results.csv for trainings with these differences from the one in data."""
+    base = json.loads((DATA / "pinn_sine_7x5" / "summary.json").read_text())
+    fd = json.loads((FD_RUN / "summary.json").read_text())
+    for number, summary in enumerate([fd, *(base | run for run in runs)]):
+        run_dir = directory / "raw" / str(number)
+        run_dir.mkdir(parents=True)
+        (run_dir / "summary.json").write_text(json.dumps(summary))
+    collect(directory / "raw").to_csv(directory / "results.csv", index=False)
+
+
+# Invented numbers. For sine, the relative error is 2 error_l2.
+def test_plot_collocation(tmp_path):
+    runs = [
+        {"sampler": sampler, "n_int": n, "seed": seed, "error_l2": scale * (seed + 1) / n}
+        for sampler, scale in (("sobol", 0.032), ("uniform", 0.32))
+        for n in (64, 128)
+        for seed in (0, 1, 2)
+    ]
+    write_pinn_results(tmp_path, runs)
+    result = run_script("plot_collocation.py", tmp_path)
+    assert result.returncode == 0, result.stderr
+    row = "| 64 | 2.0e-03 (1.0e-03 to 3.0e-03) | 2.0e-02 (1.0e-02 to 3.0e-02) |"
+    assert row in result.stdout
+    assert (tmp_path / "collocation.png").stat().st_size > 0
+
+
+def test_plot_observations(tmp_path):
+    runs = [
+        {"n_obs": 50, "lam_data": 100.0, "n_int": n_int, "obs_noise": noise, "adam_steps": steps,
+         "lbfgs_steps": 0, "error_l2": 0.05 if n_int else 0.25}
+        for n_int in (0, 64)
+        for noise in (0.0, 0.1)
+        for steps in (10, 20)
+    ]  # fmt: skip
+    write_pinn_results(tmp_path, runs)
+    result = run_script("plot_observations.py", tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert "| Noise | observations only, 10 steps | observations only, 20 steps |" in result.stdout
+    only, equation = "5.0e-01 (5.0e-01 to 5.0e-01)", "1.0e-01 (1.0e-01 to 1.0e-01)"
+    assert f"| 0.1 | {only} | {only} | {equation} | {equation} |" in result.stdout
+    assert (tmp_path / "observations.png").stat().st_size > 0
+
+
 def test_capture_env_writes_json_without_the_host_name(tmp_path):
     out = tmp_path / "new" / "env.json"
     subprocess.run([ROOT / "scripts" / "capture_env.sh", out], check=True, capture_output=True)

@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `pdepinn.report.collect`, which gathers the results of both programs in one CSV.
 - `Makefile` with `make experiments` and `make figures`.
 - `scripts/plot_error_vs_time.py`, which plots the error of all methods against their time.
+- Noisy observations of u as training data: `--n-obs`, `--obs-noise` and `--lam-data` of `pinn-train`. `--n-int 0`
+  leaves the equation out.
+- `make data-needs`, which measures how many interior points and observations the PINN needs, and
+  `scripts/plot_collocation.py` and `scripts/plot_observations.py`, which plot the results.
 
 ## [0.3.0] - 2026-12-27
 

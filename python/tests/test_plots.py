@@ -1,11 +1,12 @@
 """The figures for the write-up."""
 
 import numpy as np
+import pandas as pd
 import pytest
 from matplotlib.backend_bases import MouseEvent
 from matplotlib.figure import Figure
 
-from pdepinn.report.plots import error_map, loss_curves
+from pdepinn.report.plots import error_line, error_map, loss_curves
 from pdepinn.train import History
 
 
@@ -75,3 +76,15 @@ def test_loss_curves_need_the_same_steps():
     other.step = [0, 10, 20]
     with pytest.raises(ValueError, match="steps"):
         loss_curves(Figure().subplots(), {"hard": [make_history(1), other]}, {"hard": "#112233"})
+
+
+def test_error_line_shows_the_median_and_the_range():
+    ax = Figure().subplots()
+    configs = pd.DataFrame(
+        {"error": [2e-3, np.inf], "error_min": [1e-3, 1e-2], "error_max": [5e-3, np.inf]}
+    )
+    error_line(ax, [10, 20], configs, "#112233", "hard", dashed=False)
+    assert ax.get_yscale() == "log"
+    np.testing.assert_allclose(ax.get_lines()[0].get_ydata(), [2e-3, 1])  # 1 stands for infinity
+    bars = [segment[:, 1] for segment in ax.collections[0].get_segments()]
+    np.testing.assert_allclose(bars, [[1e-3, 5e-3], [1e-2, 1]])

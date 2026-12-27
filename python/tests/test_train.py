@@ -2,6 +2,7 @@
 
 import math
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -9,6 +10,7 @@ import torch
 
 import pdepinn.train as train_module
 from pdepinn.evaluate import l2_error_h
+from pdepinn.io import load_run
 from pdepinn.problems import make_problem
 from pdepinn.train import TrainConfig, train
 
@@ -23,6 +25,10 @@ TINY = TrainConfig(
     lbfgs_steps=0,
     threads=1,
 )
+
+
+FD_RUN = load_run(Path(__file__).parent / "data" / "sine_7x5")
+REGRESSION = replace(TINY, problem="sine", bc="soft", lam_bc=0.0, n_int=0, n_obs=20)
 
 
 @pytest.fixture(autouse=True)
@@ -129,6 +135,45 @@ def test_dtype_and_threads():
     assert torch.get_num_threads() == 2
 
 
+# Observed with seeds 0 to 3: the data loss drops to between 1.0 % and 2.6 %.
+def test_learns_from_observations_alone():
+    _, history = train(replace(REGRESSION, lbfgs_steps=20), FD_RUN)
+    assert history.data[-1] < 0.1 * history.data[0]
+    assert history.loss == pytest.approx([REGRESSION.lam_data * data for data in history.data])
+    assert set(history.pde) == {0}
+    assert history.bc[-1] > 0  # measured, but with weight 0
+
+
+# The comparison with and without the equation needs the same observations for both. The first
+# entry of the history belongs to the untrained network, which is the same too.
+def test_observations_do_not_depend_on_the_equation():
+    config = replace(REGRESSION, adam_steps=0, obs_noise=0.1)
+    without, with_equation, other_noise, other_seed = (
+        train(replace(config, **changes), FD_RUN)[1].data
+        for changes in ({}, {"n_int": 64}, {"obs_noise": 0.2}, {"seed": 1})
+    )
+    assert without == with_equation
+    assert without != other_noise
+    assert without != other_seed
+
+
+def test_resampling_keeps_the_observations():
+    config = replace(REGRESSION, n_int=64, adam_steps=20, adam_lr=1e-12, resample_every=5)
+    _, history = train(config, FD_RUN)
+    assert history.pde[-1] != pytest.approx(history.pde[0], rel=1e-4)
+    assert history.data[-1] == pytest.approx(history.data[0], rel=1e-4)
+
+
+def test_observations_need_a_grid():
+    with pytest.raises(ValueError, match="FD run"):
+        train(REGRESSION)
+
+
+def test_nothing_to_learn_from_raises():
+    with pytest.raises(ValueError, match="n_int and n_obs"):
+        train(replace(TINY, n_int=0))
+
+
 def test_bad_input_raises():
     with pytest.raises(ValueError, match="dtype"):
         train(replace(TINY, dtype="int32"))
@@ -149,6 +194,10 @@ def test_bad_input_raises():
         ("lam_bc", -1.0),
         ("lam_bc", math.nan),
         ("lam_bc", math.inf),
+        ("n_int", -1),
+        ("n_obs", -1),
+        ("obs_noise", -0.1),
+        ("lam_data", math.nan),
     ],
 )
 def test_negative_or_infinite_settings_raise(name, value):

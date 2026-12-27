@@ -52,15 +52,25 @@ def script():
     return module
 
 
-# The published configuration: the counts are those in its first comment, and pinn-train accepts
+# The published configurations: the counts are those in their first comment, and pinn-train accepts
 # every run.
-def test_plan_of_m4(script):
-    config = tomllib.loads((ROOT / "experiments" / "m4.toml").read_text())
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("m4", {(kind, p): n for kind, n in (("fd", 70), ("pinn", 36)) for p in ("sine", "mixed")}),
+        (
+            "collocation",
+            {(kind, p): n for kind, n in (("fd", 1), ("pinn", 54)) for p in ("sine", "mixed")},
+        ),
+        ("observations", {("fd", "sine"): 1, ("pinn", "sine"): 100}),
+    ],
+)
+def test_plan_of_the_configurations(script, name, expected):
+    config = tomllib.loads((ROOT / "experiments" / f"{name}.toml").read_text())
     runs = script.plan(config, Path("raw"), Path("pde_solve"))
     assert len({run.out_dir for run in runs}) == len(runs)
     kinds = Counter((run.out_dir.parent.name, run.settings["problem"]) for run in runs)
-    assert kinds == {(kind, p): n for kind, n in (("fd", 70), ("pinn", 36))
-                     for p in ("sine", "mixed")}  # fmt: skip
+    assert kinds == expected
     # Every seed is complete before the next one starts.
     seeds = [run.settings["seed"] for run in runs if run.out_dir.parent.name == "pinn"]
     assert seeds == sorted(seeds)

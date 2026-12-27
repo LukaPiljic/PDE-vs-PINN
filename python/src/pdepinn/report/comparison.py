@@ -24,8 +24,9 @@ def summarise(results: pd.DataFrame) -> pd.DataFrame:
     """
     results = results[results["converged"].fillna(True)]
     results = results.assign(error=results["rel_error_l2"].fillna(math.inf))
+    settings = [name for name in _SETTINGS if name in results]  # older results have fewer
     return (
-        results.groupby(_SETTINGS, dropna=False)  # FD has no width, the PINN has no rtol, ...
+        results.groupby(settings, dropna=False)  # FD has no width, the PINN has no rtol, ...
         .agg(
             cost_s=("cost_s", "median"),
             error=("error", "median"),

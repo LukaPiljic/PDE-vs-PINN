@@ -89,7 +89,8 @@ make experiments
 
 This writes `results.csv`, with one row per run, to `results/<machine>/<date>/m4/`. If you stop it, the same command
 continues where it was. `make figures` draws the convergence plot above and the plot of error against time from the
-existing results, without running anything.
+existing results, without running anything. `make data-needs` and `make figures` do the same for two experiments with
+the PINN alone: how many interior points it needs, and how well it reconstructs u from noisy observations.
 
 ## Solver explorer
 
@@ -150,7 +151,7 @@ cd python && uv run pytest       # Python tests; add -m "not slow" to skip the o
 |---|---|
 | `cpp/` | C++ solver library, the `pde_solve` and `pde_bench` command-line apps, and tests |
 | `scripts/` | Convergence, thread and PINN sweeps, the comparison, STREAM and plots |
-| `experiments/` | The runs of the comparison |
+| `experiments/` | The runs of the comparison and of the experiments on data needs |
 | `results/` | Summarised results, one directory per machine and date |
 | `docs/` | Theory, the design of the comparison and images |
 | `python/` | The PINN, the solver explorer app and the Python bindings to the C++ solver |
