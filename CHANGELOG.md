@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `scripts/plot_error_vs_time.py`, which plots the error of all methods against their time.
 - Noisy observations of u as training data: `--n-obs`, `--obs-noise` and `--lam-data` of `pinn-train`. `--n-int 0`
   leaves the equation out.
+- `docs/report.md`, the report on the comparison.
 - `make data-needs`, which measures how many interior points and observations the PINN needs, and
   `scripts/plot_collocation.py` and `scripts/plot_observations.py`, which plot the results.
 

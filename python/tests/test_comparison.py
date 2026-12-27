@@ -20,7 +20,8 @@ def fd_run(nx, cost, error, method="cg", threads=1, converged=True):
 
 def pinn_run(width, seed, cost, error):
     settings = asdict(TrainConfig(width=width, seed=seed, threads=4))
-    return {**settings, "method": "pinn", "nx": 63, "ny": 63, "cost_s": cost, "rel_error_l2": error}
+    result = {"method": "pinn", "nx": 63, "ny": 63, "t_infer_s": cost / 1000}
+    return {**settings, **result, "cost_s": cost, "rel_error_l2": error}
 
 
 def table(*rows: dict) -> pd.DataFrame:
@@ -44,7 +45,7 @@ def test_summary_has_the_medians_and_the_range():
     fd = configs[(configs["method"] == "cg") & (configs["threads"] == 1)].iloc[0]
     assert (fd["cost_s"], fd["error"], fd["runs"]) == (2.0, 1e-3, 3)
     pinn = configs[configs["width"].eq(20).fillna(False)].iloc[0]
-    assert (pinn["cost_s"], pinn["error"]) == (20.0, 3e-5)
+    assert (pinn["cost_s"], pinn["t_infer_s"], pinn["error"]) == (20.0, 0.02, 3e-5)
     assert (pinn["error_min"], pinn["error_max"], pinn["runs"]) == (1e-5, 9e-5, 3)
 
 

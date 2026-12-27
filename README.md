@@ -153,7 +153,7 @@ cd python && uv run pytest       # Python tests; add -m "not slow" to skip the o
 | `scripts/` | Convergence, thread and PINN sweeps, the comparison, STREAM and plots |
 | `experiments/` | The runs of the comparison and of the experiments on data needs |
 | `results/` | Summarised results, one directory per machine and date |
-| `docs/` | Theory, the design of the comparison and images |
+| `docs/` | Theory, the design of the comparison, its report and images |
 | `python/` | The PINN, the solver explorer app and the Python bindings to the C++ solver |
 
 ## License

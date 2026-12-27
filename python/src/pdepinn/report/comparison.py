@@ -19,8 +19,9 @@ _SETTINGS += [field.name for field in fields(TrainConfig) if field.name != "seed
 def summarise(results: pd.DataFrame) -> pd.DataFrame:
     """Return one row per configuration, without FD runs that did not converge.
 
-    The new columns are cost_s and error, both medians, error_min, error_max and runs. The error of
-    a diverged training counts as infinite, so it cannot improve the median by being left out.
+    The new columns are cost_s, t_infer_s and error, all medians, error_min, error_max and runs. The
+    error of a diverged training counts as infinite, so it cannot improve the median by being left
+    out.
     """
     results = results[results["converged"].fillna(True)]
     results = results.assign(error=results["rel_error_l2"].fillna(math.inf))
@@ -29,6 +30,7 @@ def summarise(results: pd.DataFrame) -> pd.DataFrame:
         results.groupby(settings, dropna=False)  # FD has no width, the PINN has no rtol, ...
         .agg(
             cost_s=("cost_s", "median"),
+            t_infer_s=("t_infer_s", "median"),
             error=("error", "median"),
             error_min=("error", "min"),
             error_max=("error", "max"),

@@ -8,7 +8,7 @@ that connects its grid sizes, and a dot per PINN configuration with a bar over i
 more training steps. A dashed line leads from the most accurate PINN to the smallest FD grid that is
 at least as accurate. The text below the panels states the rules of docs/experiments.md.
 
-Also prints that comparison in numbers.
+Also prints that comparison in numbers, and all configurations as Markdown tables.
 """
 
 import argparse
@@ -149,7 +149,8 @@ def report(problem: str, pinn: pd.Series, fd: pd.Series | None) -> str:
     text = (
         f"{problem}: the most accurate PINN (width {pinn['width']}, {pinn['n_int']} points, "
         f"{pinn['adam_steps']} + {pinn['lbfgs_steps']} steps) reaches {pinn['error']:.1e} after "
-        f"{pinn['cost_s']:.3g} s. "
+        f"{pinn['cost_s']:.3g} s. Evaluating it on the grid takes "
+        f"{1000 * pinn['t_infer_s']:.2g} ms. "
     )
     if fd is None:
         return text + "No FD run is as accurate."
@@ -157,6 +158,22 @@ def report(problem: str, pinn: pd.Series, fd: pd.Series | None) -> str:
         f"{fd_name(fd['method'], fd['threads'])} with n = {fd['nx']} reaches "
         f"{fd['error']:.1e} after {fd['cost_s']:.2g} s, {speedup(pinn, fd)} times faster."
     )
+
+
+def print_table(problem: str, configs: pd.DataFrame) -> None:
+    print(f"\n| {problem} | Relative L2 error: median (min to max) | Time in s |\n|---|---|---|")
+    for _, row in configs.sort_values(["method", "threads", "nx", "cost_s"]).iterrows():
+        if row["method"] == "pinn":
+            name = (
+                f"PINN, width {row['width']}, {row['n_int']} points, "
+                f"{row['adam_steps']} + {row['lbfgs_steps']} steps"
+            )
+            error = f"{row['error']:.1e} ({row['error_min']:.1e} to {row['error_max']:.1e})"
+        else:
+            name = f"{fd_name(row['method'], row['threads'])}, n = {row['nx']}"
+            error = f"{row['error']:.1e}"
+        print(f"| {name} | {error} | {row['cost_s']:.2g} |")
+    print()
 
 
 def draw_legend(figure: plt.Figure) -> None:
@@ -205,6 +222,7 @@ def main() -> None:
         ax.grid(which="major", color=GRID, linewidth=0.8)
         style(ax, TITLES.get(problem, f"Problem {problem}"), "wall-clock time in seconds", "")
         print(report(problem, pinn, fd))
+        print_table(problem, chosen)
     axes[0, 0].set_ylabel("relative L2 error", color=MUTED)
 
     draw_legend(figure)

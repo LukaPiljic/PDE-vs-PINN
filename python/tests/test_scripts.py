@@ -157,7 +157,7 @@ def test_plot_error_vs_time(tmp_path):
             *(fd | times | {"nx": n, "ny": n, "error_l2": error, "t_solve_s": time}
               for n, error, time in ((15, 1e-3, 0.1), (31, 1e-5, 0.5))),
             fd | {"solver": "jacobi", "converged": False},
-            pinn | {"error_l2": best, "t_train_s": 60.0},
+            pinn | {"error_l2": best, "t_train_s": 60.0, "t_infer_s": 0.002},
             pinn | {"adam_steps": 7, "error_l2": 1e-2, "t_train_s": 6.0},
             pinn | {"seed": 1, "width": 9, "error_l2": None},  # diverged
         ]  # fmt: skip
@@ -170,8 +170,11 @@ def test_plot_error_vs_time(tmp_path):
     result = run_script("plot_error_vs_time.py", tmp_path)
     assert result.returncode == 0, result.stderr
     assert "skipping sine_2: not converged" in result.stdout
+    assert "Evaluating it on the grid takes 2 ms." in result.stdout
     assert "CG with n = 31 reaches 2.0e-05 after 0.5 s, 120 times faster." in result.stdout
     assert "No FD run is as accurate." in result.stdout
+    assert "| CG, n = 31 | 2.0e-05 | 0.5 |" in result.stdout
+    assert "| 2.0e-04 (2.0e-04 to 2.0e-04) | 60 |" in result.stdout
     assert (tmp_path / "error_vs_time.png").stat().st_size > 0
 
 
