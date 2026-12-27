@@ -5,6 +5,7 @@ gradients, which makes it much faster close to a minimum. It needs a smooth loss
 change between steps, so the points stay fixed in this phase.
 """
 
+import math
 import time
 from dataclasses import dataclass, field
 
@@ -54,15 +55,32 @@ class History:
     bc: list[float] = field(default_factory=list)
     phase: list[str] = field(default_factory=list)  # "adam" or "lbfgs"
     wall_s: list[float] = field(default_factory=list)  # seconds since the call of train
+    # Updates that L-BFGS really made. Fewer than asked for if round-off, or a diverged Adam phase,
+    # leaves nothing to improve. The steps above are counted on, so that all runs share them.
+    lbfgs_steps_done: int = 0
+
+
+def _check(cfg: TrainConfig) -> None:
+    """Raise ValueError for settings that nothing else rejects."""
+    if cfg.dtype not in _DTYPES:
+        raise ValueError(f"unknown dtype {cfg.dtype!r}, expected one of {sorted(_DTYPES)}")
+    if cfg.log_every < 1:
+        raise ValueError(f"log_every must be at least 1, got {cfg.log_every}")
+    for name in ("adam_steps", "lbfgs_steps", "resample_every"):
+        if getattr(cfg, name) < 0:
+            raise ValueError(f"{name} must not be negative, got {getattr(cfg, name)}")
+    if not 0 <= cfg.lam_bc < math.inf:  # also false for NaN
+        raise ValueError(f"lam_bc must be a number from 0 upwards, got {cfg.lam_bc}")
+    try:
+        torch.empty(0, device=cfg.device)
+    except (AssertionError, RuntimeError) as error:  # which one depends on the PyTorch build
+        raise ValueError(f"cannot use device {cfg.device!r}: {error}") from error
 
 
 def train(cfg: TrainConfig) -> tuple[nn.Module, History]:
     """Train a new network. Every log_every steps and after each phase, log the losses."""
     start = time.perf_counter()
-    if cfg.dtype not in _DTYPES:
-        raise ValueError(f"unknown dtype {cfg.dtype!r}, expected one of {sorted(_DTYPES)}")
-    if cfg.log_every < 1:
-        raise ValueError(f"log_every must be at least 1, got {cfg.log_every}")
+    _check(cfg)
     if cfg.threads is not None:
         torch.set_num_threads(cfg.threads)
 
@@ -121,12 +139,17 @@ def train(cfg: TrainConfig) -> tuple[nn.Module, History]:
     )
     # One call of lbfgs.step makes max_iter steps, here as many as there are until the next log.
     # Its memory of past gradients survives from call to call.
-    done = 0
+    done = n_iter = 0
     while done < cfg.lbfgs_steps:
         steps = min(cfg.log_every, cfg.lbfgs_steps - done)
-        # The default for max_eval, 1.25 per step, was made for running without a line search.
-        lbfgs.param_groups[0].update(max_iter=steps, max_eval=25 * steps)
-        lbfgs.step(gradient)
+        if math.isfinite(history.loss[-1]):  # with NaN, every line search would run to its limit
+            # The default for max_eval, 1.25 per step, was made for running without a line search.
+            lbfgs.param_groups[0].update(max_iter=steps, max_eval=25 * steps)
+            lbfgs.step(gradient)
+            # n_iter also counts the last search of a stuck run, which ends with a step length of 0.
+            state = lbfgs.state[next(model.parameters())]
+            history.lbfgs_steps_done += state["n_iter"] - n_iter - int(state["t"] == 0)
+            n_iter = state["n_iter"]
         done += steps
         log(cfg.adam_steps + done, "lbfgs")
 

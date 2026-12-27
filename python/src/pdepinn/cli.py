@@ -140,7 +140,7 @@ def _time_inference(model: nn.Module, run: FdRun) -> float:
 
 
 def _write_history(path: Path, history: History) -> None:
-    columns = vars(history)
+    columns = {name: values for name, values in vars(history).items() if isinstance(values, list)}
     with path.open("w", newline="") as file:
         writer = csv.writer(file, lineterminator="\n")
         writer.writerow(columns)
@@ -163,14 +163,16 @@ def _train_and_write(cfg: TrainConfig, eval_run: Path, out_dir: Path) -> None:
     for name in _OUTPUTS:
         (out_dir / name).unlink(missing_ok=True)
 
+    git_sha = _git_sha()  # before training, because the checkout can move on in the meantime
     model, history = train(cfg)
     summary = {
-        "git_sha": _git_sha(),
+        "git_sha": git_sha,
         "timestamp_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         **asdict(cfg),
         "threads": torch.get_num_threads(),  # the real number, also if cfg.threads is None
         "nx": run.meta["nx"],
         "ny": run.meta["ny"],
+        "lbfgs_steps_done": history.lbfgs_steps_done,  # can be less than lbfgs_steps
         "n_params": sum(p.numel() for p in model.parameters()),
         **evaluate(model, run, make_problem(cfg.problem)),
         "t_train_s": history.wall_s[-1],

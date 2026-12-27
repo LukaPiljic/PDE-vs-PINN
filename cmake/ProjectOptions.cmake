@@ -29,8 +29,10 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   if(PDE_SANITIZE)
     # Sanitizers need the flag at compile time (instrumentation) AND at link
     # time (runtime library), so it goes into both.
+    # Without -fno-sanitize-recover, undefined behaviour is only printed and the test still passes.
     target_compile_options(pde_options INTERFACE
       -fsanitize=address,undefined
+      -fno-sanitize-recover=all
       -fno-omit-frame-pointer
     )
     target_link_options(pde_options INTERFACE

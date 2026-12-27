@@ -22,7 +22,8 @@ repos:
     hooks:
       - id: gitleaks
 
-  # Same version as in python/uv.lock. The hooks read their settings from python/pyproject.toml.
+  # Same version as in python/uv.lock. The hooks read their settings from python/pyproject.toml. CI
+  # also checks scripts/ and cpp/tests/.
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.8
     hooks:

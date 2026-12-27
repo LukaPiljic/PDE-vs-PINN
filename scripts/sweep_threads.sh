@@ -43,7 +43,7 @@ fi
 
 warn_if_busy
 
-rm -rf "${out}/raw" # only this script writes there
+rm -rf "${out}/raw" "${out}/omp.csv" # only this script writes there
 
 # Before the build, so that env.json shows the load from other programs only.
 scripts/capture_env.sh "${out}/raw/env.json"

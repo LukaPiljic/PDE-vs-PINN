@@ -71,6 +71,12 @@ def test_results_survive_other_widgets(app):
     assert after["Jacobi iterations"] == before["Jacobi iterations"]
 
 
+def test_rtol_is_used(app):
+    before = press_run(app)
+    app.sidebar.selectbox[0].set_value(1e-4)
+    assert as_int(press_run(app)["CG iterations"]) < as_int(before["CG iterations"])
+
+
 # Two digits of 99.7 ms would be "1e+02 ms".
 @pytest.mark.parametrize(
     "seconds, expected",

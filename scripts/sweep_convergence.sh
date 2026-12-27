@@ -26,7 +26,7 @@ fi
 cmake --preset release
 cmake --build --preset release --target pde_solve
 
-rm -rf "${out}/raw" # only this script writes there
+rm -rf "${out}/raw" "${out}/convergence.csv" # only this script writes there
 for problem in sine poly; do
     for solver in cg jacobi; do
         for n in 15 31 63 127 255; do

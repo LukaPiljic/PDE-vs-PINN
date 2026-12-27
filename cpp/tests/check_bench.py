@@ -1,8 +1,9 @@
 """CTest helper: run pde_bench briefly and check its exit code and bench.json.
 
-Usage: check_bench.py <pde_bench> <out-dir> <kernel> <doubles moved per interior point>
+Usage: check_bench.py <pde_bench> <out-dir> <kernel> <doubles> <threads>
 
-The last argument is per CG iteration for cg_iter, cg_fused and solve.
+<doubles> is the number of doubles moved per interior point, for cg_iter, cg_fused and solve per CG
+iteration. <threads> is the number that bench.json must contain if OMP_NUM_THREADS is 3.
 """
 
 import json
@@ -15,11 +16,11 @@ import sys
 from pathlib import Path
 
 pde_bench, out_dir, kernel = sys.argv[1], Path(sys.argv[2]), sys.argv[3]
-doubles = int(sys.argv[4])
+doubles, threads = int(sys.argv[4]), int(sys.argv[5])
 n, reps = 31, 2
 
 shutil.rmtree(out_dir, ignore_errors=True)
-environment = os.environ | {"OMP_PROC_BIND": "close"}
+environment = os.environ | {"OMP_PROC_BIND": "close", "OMP_NUM_THREADS": "3"}
 environment.pop("OMP_PLACES", None)
 command = [pde_bench, "--kernel", kernel, "--nx", str(n), "--reps", str(reps), "--out-dir", out_dir]
 subprocess.run(command, check=True, env=environment)
@@ -27,6 +28,7 @@ subprocess.run(command, check=True, env=environment)
 bench = json.loads((out_dir / "bench.json").read_text())
 assert (bench["kernel"], bench["nx"], bench["ny"]) == (kernel, n, n), bench
 assert (bench["omp_proc_bind"], bench["omp_places"]) == ("close", None), bench
+assert bench["threads"] == threads, bench
 
 times = bench["times_s"]
 assert len(times) == reps and min(times) > 0, times

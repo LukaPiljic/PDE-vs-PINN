@@ -4,6 +4,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Wait a week before proposing a new release, so that a compromised one is noticed first.
+    cooldown:
+      default-days: 7
     # One grouped PR per week instead of one per action: fewer PRs, fewer CI runs.
     groups:
       github-actions:

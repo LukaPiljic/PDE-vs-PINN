@@ -27,7 +27,13 @@ def load_run(run_dir: Path) -> FdRun:
             f"{solution_path} not found: pde_solve does not write it if it did not converge"
         )
     meta = json.loads(summary_path.read_text())
-    u = np.load(solution_path)
+    missing = [key for key in ("nx", "ny", "problem") if key not in meta]
+    if missing:
+        raise ValueError(f"{summary_path} is incomplete, it has no {missing}")
+    try:
+        u = np.load(solution_path)
+    except (EOFError, ValueError) as error:  # an empty or a damaged file
+        raise ValueError(f"cannot read {solution_path}: {error}") from error
     nx, ny = meta["nx"], meta["ny"]
     if u.shape != (ny + 2, nx + 2):
         raise ValueError(

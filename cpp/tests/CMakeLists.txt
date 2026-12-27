@@ -103,6 +103,7 @@ if(Python3_FOUND)
       NAME Bench.${kernel}
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_bench.py"
         "$<TARGET_FILE:pde_bench>" "${CMAKE_CURRENT_BINARY_DIR}/bench/${kernel}" ${model}
+        $<IF:$<BOOL:${PDE_ENABLE_OPENMP}>,3,1>
     )
     set_tests_properties(Bench.${kernel} PROPERTIES LABELS bench-smoke)
   endforeach()

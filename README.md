@@ -9,8 +9,8 @@ This project solves the 2D Poisson equation in two ways:
 The goal is to compare both on accuracy, runtime and data
 needs.
 
-> **Status: work in progress.** The C++ solver, which can use several threads, and an app to explore it are
-> complete. The PINN comes next.
+> **Status: work in progress.** The C++ solver, which can use several threads, an app to explore it, and the PINN are
+> complete. The comparison of both methods comes next.
 
 ## The problem
 
@@ -45,6 +45,38 @@ scripts/sweep_convergence.sh
 uv run scripts/plot_convergence.py results/<machine>/<date>/convergence
 ```
 
+## The PINN
+
+`pinn-train` trains a network on the equation alone and then compares it with a run of `pde_solve` on the same grid. The
+boundary condition is either built into the network (hard) or part of the loss with a weight λ (soft). Error on `sine`
+with a 63 × 63 grid, mean ± standard deviation over 3 seeds:
+
+| Boundary condition | L2 error, uniform points | L2 error, Sobol points |
+|---|---|---|
+| hard | 1.7e-6 ± 5e-7 | **1.3e-6 ± 7e-8** |
+| soft, λ = 1 | 8.4e-4 ± 2e-4 | 7.3e-4 ± 1e-4 |
+| soft, λ = 10 | 1.6e-4 ± 4e-5 | 1.5e-4 ± 4e-5 |
+| soft, λ = 100 | 5.1e-5 ± 2e-6 | 5.0e-5 ± 1e-5 |
+
+![Where the best configuration is wrong, for each of its 3 seeds](docs/images/pinn_error.png)
+
+To train one network with the default settings, which takes several minutes on a laptop CPU, first build `pde_solve` as
+in the [quick start](#quick-start). Then:
+
+```bash
+build/release/cpp/apps/pde_solve --nx 63 --problem sine --out-dir out/fd
+uv run --project python pinn-train --eval-run out/fd --out-dir out/pinn --threads 4
+```
+
+`out/pinn/` then contains the errors, times and settings (`summary.json`), the network's values on the grid
+(`u_pinn.npy`), the losses during training (`history.csv`) and the weights (`model.pt`). `pinn-train --help` lists all
+options. To repeat the whole table (24 runs, about an hour):
+
+```bash
+scripts/sweep_pinn.sh
+uv run --project python scripts/plot_pinn.py results/<machine>/<date>/pinn
+```
+
 ## Solver explorer
 
 A small web app that runs the C++ solver and shows how Jacobi and CG converge:
@@ -55,7 +87,7 @@ Both solvers start from zero on the same 63 × 63 grid. CG is done after 103 ite
 also shows the residual history, solve times, and the error against the exact solution.
 
 You need [uv](https://docs.astral.sh/uv/) and GCC 13+ or Clang 17+. The first `uv sync` compiles the solver and
-downloads the Python packages, including the CPU version of PyTorch for the later PINN.
+downloads the Python packages, including the CPU version of PyTorch for the PINN.
 
 ```bash
 cd python
@@ -95,7 +127,7 @@ This writes two files to `out/`:
 cmake --workflow --preset dev    # configure, build and test
 cmake --workflow --preset asan   # the same with address and undefined-behaviour sanitizers
 ctest --preset dev -L convergence
-cd python && uv run pytest       # Python tests
+cd python && uv run pytest       # Python tests; add -m "not slow" to skip the one that takes minutes
 ```
 
 ## Layout
@@ -103,10 +135,10 @@ cd python && uv run pytest       # Python tests
 | Path | Contents |
 |---|---|
 | `cpp/` | C++ solver library, the `pde_solve` and `pde_bench` command-line apps, and tests |
-| `scripts/` | Convergence sweep, thread sweep, STREAM and plots |
+| `scripts/` | Convergence, thread and PINN sweeps, STREAM and plots |
 | `results/` | Summarised results, one directory per machine and date |
 | `docs/` | Theory and images |
-| `python/` | Solver explorer app and the Python bindings to the C++ solver; the PINN will follow |
+| `python/` | The PINN, the solver explorer app and the Python bindings to the C++ solver |
 
 ## License
 

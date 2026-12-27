@@ -7,6 +7,7 @@
 #include "pde/kernels.hpp"
 #include "pde/operator.hpp"
 #include "pde/solver.hpp"
+#include "stall.hpp"
 
 #include <algorithm>
 #include <cassert>
@@ -50,15 +51,19 @@ SolveResult cg(const Field2D& b, Field2D& w, const SolverOptions& opt) {
     Field2D a_p(g);
     double r_dot_r = dot(r, r);
     double rel_residual = std::sqrt(r_dot_r) / norm_b;
+    StallCheck stall_check;
+    bool stalled = false;
 
-    while (rel_residual > opt.rtol && result.iterations < opt.max_iters) {
+    while (rel_residual > opt.rtol && result.iterations < opt.max_iters && !stalled) {
         apply_neg_laplacian(p, a_p);
         const double alpha = r_dot_r / dot(p, a_p);
         axpy(alpha, p, w);
         ++result.iterations;
 
         // The cheap update of r slowly drifts away from b − A w through round-off.
-        if (opt.residual_refresh != 0 && result.iterations % opt.residual_refresh == 0) {
+        const bool refresh =
+            opt.residual_refresh != 0 && result.iterations % opt.residual_refresh == 0;
+        if (refresh) {
             compute_residual();
         } else {
             axpy(-alpha, a_p, r);
@@ -67,6 +72,9 @@ SolveResult cg(const Field2D& b, Field2D& w, const SolverOptions& opt) {
         const double r_dot_r_new = dot(r, r);
         xpay(r, r_dot_r_new / r_dot_r, p);
         r_dot_r = r_dot_r_new;
+        if (refresh) {
+            stalled = stall_check.stalled(r_dot_r, w);
+        }
 
         rel_residual = std::sqrt(r_dot_r) / norm_b;
         if (opt.record_history) {
