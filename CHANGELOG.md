@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-27
+
 The PINN (milestone 3).
 
 ### Added
@@ -68,6 +70,7 @@ The serial C++ solver (milestone 1).
 - Unit, convergence and command-line tests, also run with address and undefined-behaviour sanitizers.
 - GitHub Actions workflow with GCC 13, Clang 18, sanitizers, clang-tidy and a format check.
 
-[Unreleased]: https://github.com/LukaPiljic/PDE-vs-PINN/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/LukaPiljic/PDE-vs-PINN/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/LukaPiljic/PDE-vs-PINN/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/LukaPiljic/PDE-vs-PINN/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/LukaPiljic/PDE-vs-PINN/releases/tag/v0.1.0
