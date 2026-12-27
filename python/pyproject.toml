@@ -16,6 +16,9 @@ dependencies = [
   "torch>=2.16",
 ]
 
+[project.scripts]
+pinn-train = "pdepinn.cli:main"
+
 [dependency-groups]
 dev = [
   "pytest>=9.2",
