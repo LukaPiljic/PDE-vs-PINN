@@ -21,7 +21,7 @@ struct Problem {
     std::function<double(double, double)> boundary; // g (= exact here)
 };
 
-// name is "sine" or "poly"; anything else throws std::invalid_argument.
+// name is "sine", "poly" or "mixed"; anything else throws std::invalid_argument.
 [[nodiscard]] Problem make_problem(std::string_view name);
 
 } // namespace pde

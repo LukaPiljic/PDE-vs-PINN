@@ -1,12 +1,13 @@
 name: Python
 
 # Same minute budget as cpp.yml: only PRs and pushes to main that change the Python side, the scripts,
-# the results that the tests check, or the C++ that `uv sync` compiles and the tests run.
+# the experiments, the results that the tests check, or the C++ that `uv sync` compiles and the tests run.
 on:
   pull_request:
     paths:
       - "python/**"
       - "scripts/**"
+      - "experiments/**"
       - "results/**"
       - "cpp/include/**"
       - "cpp/src/**"
@@ -21,6 +22,7 @@ on:
     paths:
       - "python/**"
       - "scripts/**"
+      - "experiments/**"
       - "results/**"
       - "cpp/include/**"
       - "cpp/src/**"

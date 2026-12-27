@@ -17,12 +17,13 @@ needs.
 −Δu = f on the unit square, with u = g on the boundary. The solver uses the 5-point stencil on an nx × ny grid of
 interior points and never stores the matrix. The linear system is solved with Jacobi or Conjugate Gradient (CG).
 
-Two test problems have a known solution, so the error can be measured exactly:
+Three test problems have a known solution, so the error can be measured exactly:
 
 | Problem | Exact solution u |
 |---|---|
 | `sine` | sin(πx) sin(πy) |
 | `poly` | x(1−x) y(1−y) |
+| `mixed` | x(1−x) y(1−y) + sin(2πx) sin(2πy) / 160 |
 
 ## Results
 
@@ -76,6 +77,19 @@ options. To repeat the whole table (24 runs, about an hour):
 scripts/sweep_pinn.sh
 uv run --project python scripts/plot_pinn.py results/<machine>/<date>/pinn
 ```
+
+## The comparison
+
+[docs/experiments.md](docs/experiments.md) explains what is compared and how. To run everything, which takes a few hours
+on a quiet machine:
+
+```bash
+make experiments
+```
+
+This writes `results.csv`, with one row per run, to `results/<machine>/<date>/m4/`. If you stop it, the same command
+continues where it was. `make figures` draws the convergence plot above and the plot of error against time from the
+existing results, without running anything.
 
 ## Solver explorer
 
@@ -135,9 +149,10 @@ cd python && uv run pytest       # Python tests; add -m "not slow" to skip the o
 | Path | Contents |
 |---|---|
 | `cpp/` | C++ solver library, the `pde_solve` and `pde_bench` command-line apps, and tests |
-| `scripts/` | Convergence, thread and PINN sweeps, STREAM and plots |
+| `scripts/` | Convergence, thread and PINN sweeps, the comparison, STREAM and plots |
+| `experiments/` | The runs of the comparison |
 | `results/` | Summarised results, one directory per machine and date |
-| `docs/` | Theory and images |
+| `docs/` | Theory, the design of the comparison and images |
 | `python/` | The PINN, the solver explorer app and the Python bindings to the C++ solver |
 
 ## License

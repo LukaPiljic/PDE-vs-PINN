@@ -64,7 +64,7 @@ _HELP = {
     "log_every": "steps between two entries of the loss history",
 }
 _CHOICES = {
-    "problem": ("sine", "poly"),
+    "problem": ("sine", "poly", "mixed"),
     "bc": ("soft", "hard"),
     "sampler": ("uniform", "sobol"),
     "dtype": ("float32", "float64"),

@@ -97,7 +97,7 @@ def compare_tab(n: int, rtol: float) -> None:
 
 
 def solution_tab(n: int, rtol: float, solver: str) -> None:
-    problem = st.selectbox("Problem", ["sine", "poly"], key="problem", width=200)
+    problem = st.selectbox("Problem", ["sine", "poly", "mixed"], key="problem", width=200)
     result = run(problem, n, solver, rtol)
 
     cards = st.container(horizontal=True)
@@ -110,13 +110,13 @@ def solution_tab(n: int, rtol: float, solver: str) -> None:
     left, right = st.columns(2)
     left.plotly_chart(figures.heatmap(result), config=CHART_CONFIG, key="solution")
     right.plotly_chart(figures.error_map(result), config=CHART_CONFIG, key="error")
-    if problem == "sine":
-        st.caption("The error comes from replacing −Δu by the 5-point stencil. It shrinks like h².")
-    else:
+    if problem == "poly":
         st.caption(
             "The 5-point stencil is exact for poly, so this error is only what the solver left "
             "over, plus round-off."
         )
+    else:
+        st.caption("The error comes from replacing −Δu by the 5-point stencil. It shrinks like h².")
 
 
 def format_rtol(rtol: float) -> str:

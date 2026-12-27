@@ -15,7 +15,7 @@ def point(x: float, y: float) -> Tensor:
 
 
 # Checks the right-hand side, which is derived by hand, against automatic differentiation.
-@pytest.mark.parametrize("name", ["sine", "poly"])
+@pytest.mark.parametrize("name", ["sine", "poly", "mixed"])
 def test_rhs_is_minus_laplacian_of_exact(name):
     problem = make_problem(name)
     generator = torch.Generator().manual_seed(0)
@@ -27,8 +27,8 @@ def test_rhs_is_minus_laplacian_of_exact(name):
 
 # The same values as in cpp/tests/test_problem.cpp.
 def test_matches_cpp_values():
-    sine, poly = make_problem("sine"), make_problem("poly")
-    assert (sine.name, poly.name) == ("sine", "poly")
+    sine, poly, mixed = (make_problem(name) for name in ("sine", "poly", "mixed"))
+    assert (sine.name, poly.name, mixed.name) == ("sine", "poly", "mixed")
 
     centre = point(0.5, 0.5)
     assert sine.exact(centre).item() == pytest.approx(1, rel=1e-15)
@@ -38,6 +38,12 @@ def test_matches_cpp_values():
 
     assert poly.exact(centre).item() == pytest.approx(1 / 16, rel=1e-15)
     assert poly.rhs(centre).item() == pytest.approx(1, rel=1e-15)
+
+    quarter = point(0.25, 0.25)
+    assert mixed.exact(quarter).item() == pytest.approx(0.04140625, rel=1e-15)
+    assert mixed.rhs(quarter).item() == pytest.approx(0.75 + math.pi**2 / 20, rel=1e-15)
+    for y in (0.0, 0.25, 0.5, 1.0):
+        assert mixed.exact(point(1, y)).item() == pytest.approx(0, abs=1e-15)
 
 
 @pytest.mark.parametrize("name", ["cosine", ""])

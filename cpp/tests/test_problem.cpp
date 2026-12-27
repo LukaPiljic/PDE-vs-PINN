@@ -29,6 +29,17 @@ TEST(Problem, PolyValues) {
     EXPECT_DOUBLE_EQ(p.rhs(0.5, 0.5), 1.0);
 }
 
+// u = x(1-x) y(1-y) + sin(2πx) sin(2πy) / 160, where both sines are 1 at (1/4, 1/4). There,
+// x(1-x) = 3/16, so u = (3/16)² + 1/160 = 0.04140625 and f = 2 (3/16 + 3/16) + π²/20 = 3/4 + π²/20.
+TEST(Problem, MixedValues) {
+    const Problem p = make_problem("mixed");
+    EXPECT_DOUBLE_EQ(p.exact(0.25, 0.25), 0.04140625);
+    EXPECT_DOUBLE_EQ(p.rhs(0.25, 0.25), 0.75 + (std::numbers::pi * std::numbers::pi / 20.0));
+    for (const double y : {0.0, 0.25, 0.5, 1.0}) {
+        EXPECT_NEAR(p.exact(1.0, y), 0.0, 1e-15) << "at y=" << y;
+    }
+}
+
 TEST(Problem, UnknownNameThrows) {
     EXPECT_THROW(static_cast<void>(make_problem("cosine")), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(make_problem("")), std::invalid_argument);

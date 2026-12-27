@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Test problem `mixed`, on which CG has to work and the stencil has an error. `sine` and `poly` each lack one of the
+  two. It is available in `pde_solve`, `pinn-train` and the solver explorer.
+- `docs/experiments.md`, the rules of the comparison between both methods, and `experiments/m4.toml`, its runs.
+- `scripts/run_experiments.py`, which does all these runs and continues after an interruption.
+- `pdepinn.report.collect`, which gathers the results of both programs in one CSV.
+- `Makefile` with `make experiments` and `make figures`.
+- `scripts/plot_error_vs_time.py`, which plots the error of all methods against their time.
+
 ## [0.3.0] - 2026-12-27
 
 The PINN (milestone 3).

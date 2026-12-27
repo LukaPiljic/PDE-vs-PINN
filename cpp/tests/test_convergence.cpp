@@ -13,6 +13,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <string_view>
 
 using pde::Field2D;
 using pde::Grid;
@@ -25,11 +26,11 @@ struct Errors {
     double max;
 };
 
-// Discretisation errors for sine on an n×n grid. rtol is far below them, so that the solver's
-// own error does not disturb the measured order. g = 0 for sine, so u = w.
-Errors sine_errors(std::size_t n) {
+// Discretisation errors on an n×n grid. rtol is far below them, so that the solver's own error does
+// not disturb the measured order. The problem needs g = 0, so that u = w.
+Errors errors(std::string_view problem, std::size_t n) {
     const Grid g = Grid::make(n, n);
-    const Problem p = pde::make_problem("sine");
+    const Problem p = pde::make_problem(problem);
     Field2D w(g);
     EXPECT_TRUE(pde::cg(pde::lifted_rhs(g, p), w, {.rtol = 1e-12}).converged) << "n=" << n;
     return {.l2 = pde::error_l2(w, p.exact), .max = pde::error_max(w, p.exact)};
@@ -41,13 +42,21 @@ void expect_second_order(const Errors& coarse, const Errors& fine) {
     EXPECT_NEAR(std::log2(coarse.max / fine.max), 2.0, 0.1);
 }
 
-} // namespace
-
-// h = 1/16, 1/32, 1/64
-TEST(Convergence, SineIsSecondOrder) {
-    const Errors e15 = sine_errors(15);
-    const Errors e31 = sine_errors(31);
-    const Errors e63 = sine_errors(63);
+void expect_second_order(std::string_view problem) {
+    // h = 1/16, 1/32, 1/64
+    const Errors e15 = errors(problem, 15);
+    const Errors e31 = errors(problem, 31);
+    const Errors e63 = errors(problem, 63);
     expect_second_order(e15, e31);
     expect_second_order(e31, e63);
+}
+
+} // namespace
+
+TEST(Convergence, SineIsSecondOrder) {
+    expect_second_order("sine");
+}
+
+TEST(Convergence, MixedIsSecondOrder) {
+    expect_second_order("mixed");
 }

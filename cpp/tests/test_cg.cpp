@@ -126,6 +126,15 @@ TEST(CG, SineInOneIteration) {
     EXPECT_EQ(result.iterations, 1U);
 }
 
+// The reason for this problem: like most problems, and unlike sine, it makes CG work.
+TEST(CG, MixedNeedsManyIterations) {
+    const Grid g = Grid::make(15, 15);
+    Field2D w(g);
+    const SolveResult result = pde::cg(pde::lifted_rhs(g, pde::make_problem("mixed")), w, {});
+    EXPECT_TRUE(result.converged);
+    EXPECT_GT(result.iterations, 20U);
+}
+
 // Uses poly because its right-hand side is not an eigenvector.
 TEST(CG, FarFewerIterations) {
     const Grid g = Grid::make(31, 31);

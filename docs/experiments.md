@@ -43,7 +43,7 @@ This favours FD a little. Between its grid points it has no values, while the PI
 
 **Threads.** The PINN and "CG + OpenMP" both use 4 threads. That is the comparison with equal resources. Jacobi and CG
 with one thread are shown as references. The solver uses only one thread below 250,000 interior points, so CG + OpenMP
-differs from CG only at n = 511.
+differs from CG only at n = 511 and n = 1023.
 
 **Stopping.** FD always solves to a relative residual of 1e-10, far below its discretisation error. That costs FD some
 time that it would not need for the same error, so it favours the PINN.
@@ -55,22 +55,26 @@ time that it would not need for the same error, so it favours the PINN.
 | Problem | u | Role |
 |---|---|---|
 | `sine` | sin(πx) sin(πy) | easy for both methods |
-| `mixed` | 16 x(1−x) y(1−y) + 0.1 sin(2πx) sin(2πy) | harder for both methods |
+| `mixed` | x(1−x) y(1−y) + sin(2πx) sin(2πy) / 160 | harder for both methods |
 
 **`sine` alone would be misleading.** Its right-hand side is an eigenvector of the 5-point stencil, so CG is done after
-1 to 7 iterations on these grids. On most problems it needs hundreds. Jacobi gains nothing from this.
+1 to 19 iterations on these grids. On most problems it needs hundreds. Jacobi gains nothing from this.
 
 **`poly` cannot be used.** The stencil has no discretisation error for it, so the FD error is about 1e-14 on every grid
 and there is no curve to show.
 
-**`mixed` avoids both.** Its smooth part, a multiple of `poly`, makes CG work: about 1,070 iterations at n = 511. Its
+**`mixed` avoids both.** Its smooth part, `poly`, makes CG work: about 2,080 iterations at n = 1023. Its
 second part gives FD an error that shrinks like h². It also tests the PINN for spectral bias, the tendency of networks
 to learn low frequencies first. A PINN that learns only the smooth part ends at a relative error of about 0.093.
 
+**The size of u matters for the PINN**, though not for FD, which is linear. The hard boundary condition multiplies the
+network by x(1−x) y(1−y), so for the smooth part of `mixed` the network has to be about 1. With the same problem times
+16, it has to be about 16. In trials, 4 of 6 trainings then got stuck: the last layers reached 16 by saturating, their
+output became the same everywhere, and the second part was never learned. At the size used here, none of 6 got stuck.
+This choice favours the PINN, and it shows that a PINN needs a well-scaled problem.
+
 A sum of two sines would look like the obvious choice, but it is a sum of two eigenvectors, and CG would again need only
 a few iterations.
-
-`mixed` is not implemented yet. Until it is, `problems` in `m4.toml` contains only `sine`.
 
 ## Repetitions
 

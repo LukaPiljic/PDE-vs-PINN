@@ -26,7 +26,7 @@ def make_batch(dtype: torch.dtype = torch.float64) -> Batch:
     return Batch(interior.to(dtype), boundary.to(dtype))
 
 
-@pytest.mark.parametrize("name", ["sine", "poly"])
+@pytest.mark.parametrize("name", ["sine", "poly", "mixed"])
 def test_exact_solution_has_zero_loss(name):
     problem, batch = make_problem(name), make_batch()
     model = ScaledExact(problem)
