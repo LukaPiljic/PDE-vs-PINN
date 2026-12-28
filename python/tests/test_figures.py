@@ -27,10 +27,10 @@ def make_result(method="cg", scale=1.0, iterations=3, frames=None):
 
 
 # RF 5. The grid is not square, so a transposed map has the wrong shape.
-@pytest.mark.parametrize("build, field", [(figures.heatmap, "u"), (figures.error_map, "error")])
-def test_heatmap_orientation(build, field):
+@pytest.mark.parametrize("field", ["u", "error"])
+def test_heatmap_orientation(field):
     result = make_result()
-    figure = build(result)
+    figure = figures.heatmap(result) if field == "u" else figures.error_maps([result])[0]
     (trace,) = figure.data
     np.testing.assert_array_equal(trace.z, getattr(result, field))
     np.testing.assert_array_equal(trace.x, result.x)
@@ -81,13 +81,73 @@ def test_frame_maps_show_the_chosen_iteration():
     assert "converged at 2" in late.layout.title.text
 
 
-@pytest.mark.parametrize("field", ["u", "error"])
-def test_pair_maps_share_their_colours(field):
+def test_error_maps_share_their_colours():
     left, right = make_result("pinn", scale=1.0), make_result("cg", scale=2.0)
-    maps = figures.pair_maps([left, right], field)
-    assert [figure.layout.title.text.split(":")[0] for figure in maps] == ["PINN", "CG"]
-    assert {(f.data[0].zmin, f.data[0].zmax) for f in maps} == {(0, getattr(right, field).max())}
-    np.testing.assert_array_equal(maps[0].data[0].z, getattr(left, field))
+    maps = figures.error_maps([left, right])
+    assert [figure.layout.title.text.split(",")[0] for figure in maps] == ["PINN", "CG"]
+    assert {(f.data[0].zmin, f.data[0].zmax) for f in maps} == {(0, right.error.max())}
+    np.testing.assert_array_equal(maps[0].data[0].z, left.error)
+
+
+@pytest.mark.parametrize("field", ["u", "error"])
+def test_surface_orientation(field):
+    result = make_result()
+    (trace,) = figures.surface(result, field).data
+    np.testing.assert_array_equal(trace.z, getattr(result, field))
+    np.testing.assert_array_equal(trace.x, result.x)
+    np.testing.assert_array_equal(trace.y, result.y)
+
+
+def test_race_plot():
+    figure = figures.race_plot({"cg": 0.0015, "jacobi": 0.064}, {"pinn": "not trained yet"})
+    assert figure.layout.xaxis.type == "log"
+    ends = {trace.name: (trace.x[0], trace.y[0]) for trace in figure.data if trace.name}
+    assert ends == {"CG": (0.0015, 2), "Jacobi": (0.064, 1)}
+    assert dict(zip(figure.layout.yaxis.ticktext, figure.layout.yaxis.tickvals, strict=True)) == {
+        "PINN": 0,
+        "Jacobi": 1,
+        "CG": 2,
+    }
+    texts = {note.y: note.text for note in figure.layout.annotations}
+    assert texts == {2: "<b>1.5 ms</b>", 1: "<b>64 ms</b>", 0: "not trained yet"}
+
+
+# The bar would end left of the axis, but the label still shows the real time.
+def test_race_plot_with_a_tiny_time():
+    waiting = {"jacobi": "", "pinn": ""}
+    figure = figures.race_plot({"cg": 2e-7}, waiting)
+    (end,) = (trace.x[0] for trace in figure.data if trace.name)
+    assert end > figures.RACE_START
+    assert "<b>0.0002 ms</b>" in [note.text for note in figure.layout.annotations]
+
+
+# The app is not told at once when the theme changes. Text with its own colour would then vanish.
+def test_race_text_has_no_colour_of_its_own():
+    figure = figures.race_plot(dict.fromkeys(figures.NAMES, 0.01), {}, figures.DARK)
+    fonts = [note.font for note in figure.layout.annotations] + [figure.layout.yaxis.tickfont]
+    assert len(fonts) == 4
+    assert all(font.color is None for font in fonts)
+
+
+def test_palettes_colour_the_same_methods():
+    assert figures.LIGHT.methods.keys() == figures.DARK.methods.keys() == figures.NAMES.keys()
+
+
+# Two digits of 99.7 ms would be "1e+02 ms".
+@pytest.mark.parametrize(
+    "seconds, expected",
+    [
+        (0.0123, "12 ms"),
+        (0.0994, "99 ms"),
+        (0.0995, "0.1 s"),
+        (1.53, "1.5 s"),
+        (9.94, "9.9 s"),
+        (9.96, "10 s"),
+        (138.2, "138 s"),
+    ],
+)
+def test_format_time(seconds, expected):
+    assert figures.format_time(seconds) == expected
 
 
 def test_loss_plot():

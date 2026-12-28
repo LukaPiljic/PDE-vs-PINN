@@ -48,7 +48,7 @@ def test_pinn_result_shares_core_fields():
     np.testing.assert_array_equal(pinn.y, fd.y)
     for result in (pinn, fd):
         np.testing.assert_array_equal(figures.heatmap(result).data[0].z, result.u)
-        np.testing.assert_array_equal(figures.error_map(result).data[0].z, result.error)
+        np.testing.assert_array_equal(figures.error_maps([result])[0].data[0].z, result.error)
 
 
 # RF 5: the grid of the fixture is not square.
