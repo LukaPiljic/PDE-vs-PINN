@@ -6,7 +6,7 @@ from dataclasses import asdict
 import pandas as pd
 import pytest
 
-from pdepinn.report.comparison import best_pinn, matching_fd, summarise
+from pdepinn.report.comparison import best_pinn, matching_fd, median_run, summarise
 from pdepinn.train import TrainConfig
 
 
@@ -85,3 +85,15 @@ def test_match_is_the_smallest_grid_and_then_the_fastest():
 def test_best_pinn_with_a_diverged_configuration(diverged):
     rows = [pinn_run(20, 0, 1.0, 1e-3), pinn_run(50, 0, 1.0, None if diverged else 1e-4)]
     assert best_pinn(summarise(table(*rows)))["width"] == (20 if diverged else 50)
+
+
+# The app shows one training. The best seed would look better than the reported median.
+def test_median_run_is_from_the_best_configuration():
+    rows = [
+        *(pinn_run(20, seed, 1.0, error) for seed, error in enumerate((3e-5, 1e-5, 9e-5))),
+        *(pinn_run(50, seed, 1.0, error) for seed, error in enumerate((3e-5, 4e-5, 5e-5))),
+        fd_run(15, 1.0, 3e-5),
+    ]
+    results = table(*rows)
+    results["run"] = [f"run-{i}" for i in range(len(rows))]
+    assert median_run(results)["run"] == "run-0"

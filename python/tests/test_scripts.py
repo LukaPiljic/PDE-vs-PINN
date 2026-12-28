@@ -261,3 +261,33 @@ def test_from_pde_solve_to_csv(tmp_path):
     # its distance to the C++ solution is about the error of the latter.
     assert float(pinn["error_l2"]) < 0.2 * fd_error
     assert float(pinn["diff_l2"]) == pytest.approx(fd_error, rel=0.2)
+
+
+def test_export_app_runs(tmp_path):
+    raw = tmp_path / "m4" / "raw"
+    shutil.copytree(FD_RUN, raw / "fd" / "cg")
+    before = torch.get_num_threads()
+    for seed in range(3):
+        out_dir = raw / "pinn" / str(seed)
+        argv = ["--eval-run", str(FD_RUN), "--out-dir", str(out_dir), *TINY.split()]
+        assert main([*argv, "--seed", str(seed)]) == 0
+    torch.set_num_threads(before)
+    results = collect(raw)
+    results.to_csv(tmp_path / "m4" / "results.csv", index=False)
+
+    result = run_script("export_app_runs.py", tmp_path / "m4")
+    assert result.returncode == 0, result.stderr
+    exported = tmp_path / "m4" / "app" / "sine"
+    assert {path.name for path in exported.iterdir()} == {
+        "summary.json", "u_pinn.npy", "history.csv",
+    }  # fmt: skip
+    errors = results[results["method"] == "pinn"]["error_l2"]
+    assert json.loads((exported / "summary.json").read_text())["error_l2"] == errors.median()
+
+
+# raw/ is not in git, so a fresh clone cannot export anything.
+def test_export_app_runs_without_raw_fails(tmp_path):
+    (tmp_path / "results.csv").write_text("run,method,problem,rel_error_l2,converged,cost_s\n")
+    result = run_script("export_app_runs.py", tmp_path)
+    assert result.returncode == 1
+    assert "raw" in result.stderr

@@ -1,6 +1,7 @@
 """The training loop. The runs are tiny, except for the slow test at the end."""
 
 import math
+import time
 from dataclasses import replace
 from pathlib import Path
 
@@ -12,7 +13,7 @@ import pdepinn.train as train_module
 from pdepinn.evaluate import l2_error_h
 from pdepinn.io import load_run
 from pdepinn.problems import make_problem
-from pdepinn.train import TrainConfig, train
+from pdepinn.train import TrainConfig, train, train_steps
 
 # One thread, because sharing so little work between threads takes longer than doing it.
 TINY = TrainConfig(
@@ -69,6 +70,18 @@ def test_history_steps():
     assert history.wall_s == sorted(history.wall_s)
     lengths = {len(column) for column in vars(history).values() if isinstance(column, list)}
     assert lengths == {6}
+
+
+# The app draws a chart after every update. That must not count as training.
+def test_time_between_updates_does_not_count():
+    cfg = replace(TINY, adam_steps=100)
+    start = time.perf_counter()
+    for update in train_steps(cfg):
+        time.sleep(0.05)  # 3 times: at steps 0, 50 and 100
+        _, history = update
+    assert history.step == [0, 50, 100]
+    assert history.wall_s[-1] <= time.perf_counter() - start - 0.15
+    assert history.wall_s == sorted(history.wall_s)
 
 
 def test_soft_loss_is_the_weighted_sum():
