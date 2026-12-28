@@ -92,6 +92,9 @@ continues where it was. `make figures` draws the convergence plot above and the 
 existing results, without running anything. `make data-needs` and `make figures` do the same for two experiments with
 the PINN alone: how many interior points it needs, and how well it reconstructs u from noisy observations.
 
+`make app-data` copies the best trained PINNs to `results/<machine>/<date>/m4/app/`, where the
+[app](#solver-explorer) finds them. Commit them together with `results.csv`.
+
 ## Solver explorer
 
 A small web app that runs the C++ solver and shows how Jacobi and CG converge:
@@ -99,7 +102,8 @@ A small web app that runs the C++ solver and shows how Jacobi and CG converge:
 ![Jacobi and CG side by side, from the first iteration until both have converged](docs/images/explorer.gif)
 
 Both solvers start from zero on the same 63 × 63 grid. CG is done after 103 iterations, Jacobi after 15,236. The app
-also shows the residual history, solve times, and the error against the exact solution.
+also shows the residual history, solve times, and the error against the exact solution. Another tab compares the PINN
+with CG and trains a small PINN live.
 
 You need [uv](https://docs.astral.sh/uv/) and GCC 13+ or Clang 17+. The first start compiles the solver and
 downloads the Python packages, including the CPU version of PyTorch for the PINN.
@@ -151,7 +155,7 @@ cd python && uv run pytest       # Python tests; add -m "not slow" to skip the o
 | `scripts/` | Convergence, thread and PINN sweeps, the comparison, STREAM and plots |
 | `experiments/` | The runs of the comparison and of the experiments on data needs |
 | `results/` | Summarised results, one directory per machine and date |
-| `docs/` | Theory, the design of the comparison, its report and images |
+| `docs/` | Theory, the design of the comparison, its report, how the app is hosted, and images |
 | `python/` | The PINN, the solver explorer app and the Python bindings to the C++ solver |
 
 ## License

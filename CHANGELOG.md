@@ -21,7 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `docs/report.md`, the report on the comparison.
 - `make data-needs`, which measures how many interior points and observations the PINN needs, and
   `scripts/plot_collocation.py` and `scripts/plot_observations.py`, which plot the results.
-- `python/streamlit_app.py` and `packages.txt`, which Streamlit Community Cloud needs to host the app.
+- `python/streamlit_app.py` and `packages.txt`, which Streamlit Community Cloud needs to host the app, and
+  `docs/deployment.md`, which explains how.
+- A tab in the app that shows the comparison, puts a trained PINN next to CG, and trains a small PINN live.
+- `make app-data`, which saves the trained PINNs for the app.
 
 ### Changed
 
