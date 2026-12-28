@@ -1,6 +1,6 @@
 # To continue experiments from another day: make experiments OUT=results/<machine>/<date>/m4
 
-.PHONY: help experiments data-needs figures
+.PHONY: help experiments data-needs figures app-data
 
 # The newest ones. With results from several machines, name the file: make figures RESULTS=...
 CONVERGENCE ?= $(lastword $(sort $(wildcard results/*/*/convergence/convergence.csv)))
@@ -13,6 +13,7 @@ help:
 	@echo "make experiments   run everything in experiments/m4.toml: hours, on a quiet machine"
 	@echo "make data-needs    run experiments/collocation.toml and observations.toml: about 2 hours"
 	@echo "make figures       draw the figures again from the CSV files in results/: seconds"
+	@echo "make app-data      save the trained PINNs of make experiments for the app: seconds"
 
 experiments:
 	uv run --project python scripts/run_experiments.py $(if $(OUT),--out-dir "$(OUT)")
@@ -32,3 +33,8 @@ figures:
 	$(call draw,$(RESULTS),plot_error_vs_time.py,error_vs_time.png,experiments)
 	$(call draw,$(COLLOCATION),plot_collocation.py,collocation.png,data-needs)
 	$(call draw,$(OBSERVATIONS),plot_observations.py,observations.png,data-needs)
+
+# Only on the machine that ran the experiments, because it needs raw/. Commit the result.
+app-data:
+	$(if $(RESULTS),,$(error no results yet: make experiments))
+	uv run --project python scripts/export_app_runs.py "$(dir $(RESULTS))"

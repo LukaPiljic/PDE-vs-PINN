@@ -7,6 +7,7 @@ change between steps, so the points stay fixed in this phase.
 
 import math
 import time
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 import torch
@@ -60,7 +61,7 @@ class History:
     bc: list[float] = field(default_factory=list)
     data: list[float] = field(default_factory=list)
     phase: list[str] = field(default_factory=list)  # "adam" or "lbfgs"
-    wall_s: list[float] = field(default_factory=list)  # seconds since the call of train
+    wall_s: list[float] = field(default_factory=list)  # seconds since the start of the training
     # Updates that L-BFGS really made. Fewer than asked for if round-off, or a diverged Adam phase,
     # leaves nothing to improve. The steps above are counted on, so that all runs share them.
     lbfgs_steps_done: int = 0
@@ -90,6 +91,17 @@ def train(cfg: TrainConfig, run: FdRun | None = None) -> tuple[nn.Module, Histor
     """Train a new network. Every log_every steps and after each phase, log the losses.
 
     run gives the grid for the observations, so it is only needed if there are any.
+    """
+    for update in train_steps(cfg, run):  # noqa: B007, the last one is the result
+        pass
+    return update
+
+
+def train_steps(cfg: TrainConfig, run: FdRun | None = None) -> Iterator[tuple[nn.Module, History]]:
+    """Train like train, but yield the network and its history after every log.
+
+    Both are the same two objects every time, and the training goes on changing them. The time that
+    the caller takes between two updates does not count.
     """
     start = time.perf_counter()
     _check(cfg)
@@ -137,7 +149,14 @@ def train(cfg: TrainConfig, run: FdRun | None = None) -> tuple[nn.Module, Histor
         history.phase.append(phase)
         history.wall_s.append(time.perf_counter() - start)
 
+    def pause() -> Iterator[tuple[nn.Module, History]]:
+        nonlocal start
+        paused = time.perf_counter()
+        yield model, history
+        start += time.perf_counter() - paused
+
     log(0, "adam")
+    yield from pause()
 
     adam = torch.optim.Adam(model.parameters(), lr=cfg.adam_lr)
 
@@ -155,6 +174,7 @@ def train(cfg: TrainConfig, run: FdRun | None = None) -> tuple[nn.Module, Histor
         adam.step()
         if step % cfg.log_every == 0 or step == cfg.adam_steps:
             log(step, "adam")
+            yield from pause()
 
     # The tolerances are 0 because the defaults end the phase early: they are absolute, and the
     # changes of a small loss soon fall below them.
@@ -179,5 +199,4 @@ def train(cfg: TrainConfig, run: FdRun | None = None) -> tuple[nn.Module, Histor
             n_iter = state["n_iter"]
         done += steps
         log(cfg.adam_steps + done, "lbfgs")
-
-    return model, history
+        yield from pause()

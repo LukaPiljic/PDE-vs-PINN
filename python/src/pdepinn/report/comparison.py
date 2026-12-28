@@ -46,6 +46,19 @@ def best_pinn(configs: pd.DataFrame) -> pd.Series:
     return pinn.loc[pinn["error"].idxmin()]
 
 
+def median_run(results: pd.DataFrame) -> pd.Series:
+    """Return the run with the median error of the best PINN configuration.
+
+    results has one row per run and must be about one problem.
+    """
+    best = best_pinn(summarise(results))
+    pinn = results[results["method"] == "pinn"]
+    for name in _SETTINGS:
+        if name in pinn and pd.notna(best[name]):
+            pinn = pinn[pinn[name] == best[name]]
+    return pinn.loc[(pinn["rel_error_l2"] - best["error"]).abs().idxmin()]
+
+
 def matching_fd(configs: pd.DataFrame, error: float) -> pd.Series | None:
     """Return the smallest FD grid with at most this error, or None if there is none.
 
