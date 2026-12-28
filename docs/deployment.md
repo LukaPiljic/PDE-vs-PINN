@@ -26,7 +26,8 @@ check the sharing settings of the app and open its link in a private browser win
 | `python/uv.lock` | The version of every Python package. It is found first, because it is next to the main file. |
 | `packages.txt` | The Debian packages to install, one per line. Only a C++ compiler is needed. |
 | `.streamlit/config.toml` | The theme. It is in the root, because the app is started there. |
-| `results/*/*/m4/` | What the PINN tab shows: `results.csv`, and `app/` from `make app-data`. |
+| `python/static/` | The fonts of the theme. Everything in it is public. |
+| `results/*/*/m4/` | The measured comparison and the trained PINNs: `results.csv`, and `app/` from `make app-data`. |
 
 The servers run Debian 11 with GCC 10, which is older than what the rest of the project needs. The Python module has to
 compile with it, so its C++ files must not use `<format>`, for example.

@@ -97,13 +97,13 @@ the PINN alone: how many interior points it needs, and how well it reconstructs 
 
 ## Solver explorer
 
-A small web app that runs the C++ solver and shows how Jacobi and CG converge:
+A small web app in which CG, Jacobi and the PINN race against each other on the same problem. It also shows how both
+solvers converge:
 
 ![Jacobi and CG side by side, from the first iteration until both have converged](docs/images/explorer.gif)
 
 Both solvers start from zero on the same 63 × 63 grid. CG is done after 103 iterations, Jacobi after 15,236. The app
-also shows the residual history, solve times, and the error against the exact solution. Another tab compares the PINN
-with CG and trains a small PINN live.
+also trains a small PINN live, maps the error of each method, and shows the solution as a 3D surface that you can turn.
 
 You need [uv](https://docs.astral.sh/uv/) and GCC 13+ or Clang 17+. The first start compiles the solver and
 downloads the Python packages, including the CPU version of PyTorch for the PINN.
@@ -112,7 +112,8 @@ downloads the Python packages, including the CPU version of PyTorch for the PINN
 uv run --project python streamlit run python/streamlit_app.py
 ```
 
-Start it from the root of the repository, because Streamlit looks for its theme there.
+Start it from the root of the repository, because Streamlit looks for its theme there. The
+fonts are [Barlow and Barlow Condensed](python/static/), under the SIL Open Font License.
 
 ## Quick start
 

@@ -23,13 +23,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `scripts/plot_collocation.py` and `scripts/plot_observations.py`, which plot the results.
 - `python/streamlit_app.py` and `packages.txt`, which Streamlit Community Cloud needs to host the app, and
   `docs/deployment.md`, which explains how.
-- A tab in the app that shows the comparison, puts a trained PINN next to CG, and trains a small PINN live.
+- The app shows the comparison, puts a trained PINN next to CG and Jacobi, and trains a small PINN live.
+- A 3D surface of the solution and the error in the app, and a dark theme.
 - `make app-data`, which saves the trained PINNs for the app.
 
 ### Changed
 
 - The app is started from the root of the repository with
   `uv run --project python streamlit run python/streamlit_app.py`. Its theme moved there too.
+- The app has a new design: one page without tabs that opens with a finished race between the methods.
 - The Python module compiles with GCC 10, the compiler of Streamlit Community Cloud.
 
 ## [0.3.0] - 2026-12-27
