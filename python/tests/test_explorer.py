@@ -5,14 +5,14 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
-import pdepinn.app
+from pdepinn.app.explorer import format_time
 
-EXPLORER = Path(pdepinn.app.__file__).parent / "explorer.py"
+APP = Path(__file__).parents[1] / "streamlit_app.py"
 
 
 @pytest.fixture
 def app() -> AppTest:
-    return AppTest.from_file(EXPLORER, default_timeout=60).run()
+    return AppTest.from_file(APP, default_timeout=60).run()
 
 
 def press_run(app: AppTest) -> dict[str, str]:
@@ -83,6 +83,4 @@ def test_rtol_is_used(app):
     [(0.0123, "12 ms"), (0.0994, "99 ms"), (0.0995, "0.10 s"), (0.0997, "0.10 s"), (1, "1.00 s")],
 )
 def test_format_time(seconds, expected):
-    from pdepinn.app.explorer import format_time  # importing it also runs the app once
-
     assert format_time(seconds) == expected

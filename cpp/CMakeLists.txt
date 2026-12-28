@@ -22,9 +22,15 @@ add_library(pde_core STATIC
         src/atomic_file.hpp
         src/atomic_file.cpp
         include/pde/npy.hpp
-        src/npy.cpp
-        include/pde/summary.hpp
-        src/summary.cpp)
+        src/npy.cpp)
+
+# Only the command-line apps write summaries. The Python module leaves this file out, because it
+# needs <format> and Streamlit Community Cloud compiles the module with GCC 10, which has none.
+if(PDE_BUILD_APPS OR PDE_BUILD_TESTS)
+  target_sources(pde_core PRIVATE
+          include/pde/summary.hpp
+          src/summary.cpp)
+endif()
 
 # version.hpp is generated into the build tree (git SHA filled in at configure time).
 set(PDE_GENERATED_INCLUDE_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated/include")

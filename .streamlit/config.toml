@@ -1,4 +1,5 @@
-# Streamlit reads this file from the folder it is started in, so start the app from python/.
+# Streamlit reads this file from the folder it is started in, so start the app from here:
+#   uv run --project python streamlit run python/streamlit_app.py
 [theme]
 base = "light"
 primaryColor = "#1c847a"

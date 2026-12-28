@@ -101,16 +101,14 @@ A small web app that runs the C++ solver and shows how Jacobi and CG converge:
 Both solvers start from zero on the same 63 × 63 grid. CG is done after 103 iterations, Jacobi after 15,236. The app
 also shows the residual history, solve times, and the error against the exact solution.
 
-You need [uv](https://docs.astral.sh/uv/) and GCC 13+ or Clang 17+. The first `uv sync` compiles the solver and
+You need [uv](https://docs.astral.sh/uv/) and GCC 13+ or Clang 17+. The first start compiles the solver and
 downloads the Python packages, including the CPU version of PyTorch for the PINN.
 
 ```bash
-cd python
-uv sync
-uv run streamlit run src/pdepinn/app/explorer.py
+uv run --project python streamlit run python/streamlit_app.py
 ```
 
-Start it from `python/`, because Streamlit looks for its theme there.
+Start it from the root of the repository, because Streamlit looks for its theme there.
 
 ## Quick start
 

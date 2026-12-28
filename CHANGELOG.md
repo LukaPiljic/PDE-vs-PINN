@@ -21,6 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `docs/report.md`, the report on the comparison.
 - `make data-needs`, which measures how many interior points and observations the PINN needs, and
   `scripts/plot_collocation.py` and `scripts/plot_observations.py`, which plot the results.
+- `python/streamlit_app.py` and `packages.txt`, which Streamlit Community Cloud needs to host the app.
+
+### Changed
+
+- The app is started from the root of the repository with
+  `uv run --project python streamlit run python/streamlit_app.py`. Its theme moved there too.
+- The Python module compiles with GCC 10, the compiler of Streamlit Community Cloud.
 
 ## [0.3.0] - 2026-12-27
 

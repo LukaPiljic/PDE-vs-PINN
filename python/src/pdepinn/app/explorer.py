@@ -1,7 +1,6 @@
 """The solver explorer. Only lays out widgets: logic.py solves and figures.py draws.
 
-Run it from python/, so that Streamlit finds .streamlit/config.toml:
-    uv run streamlit run src/pdepinn/app/explorer.py
+python/streamlit_app.py starts it.
 """
 
 import streamlit as st
@@ -149,6 +148,3 @@ def main() -> None:
         compare_tab(inputs["n"], inputs["rtol"])
     with solution_and_error:
         solution_tab(**inputs)
-
-
-main()
