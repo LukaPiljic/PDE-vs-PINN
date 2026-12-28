@@ -12,12 +12,12 @@ from matplotlib.axes import Axes
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.image import AxesImage
 
-from pdepinn.app.figures import ERROR_SCALE
+from pdepinn.app.figures import COLORS, ERROR_SCALE
 from pdepinn.train import History
 
 INK, MUTED, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
 # Not the green of plot_pinn.py: with red-green colour blindness, it looks like the orange of CG.
-PINN_COLOR = "#a8326f"
+PINN_COLOR = COLORS["pinn"]
 ERROR_CMAP = LinearSegmentedColormap.from_list("error", ERROR_SCALE)
 
 

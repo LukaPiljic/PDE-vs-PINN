@@ -26,13 +26,14 @@ from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.lines import Line2D
 
 from pdepinn.app.figures import COLORS, NAMES
+from pdepinn.app.figures import PINN_SHADES as SHADES
 from pdepinn.report.collect import read_results
 from pdepinn.report.comparison import best_pinn, matching_fd, summarise
 from pdepinn.report.plots import GRID, INK, MUTED, style
 
 # Few to many training steps. Not the green of plot_pinn.py: with red-green colour blindness, it
 # looks like the orange of CG.
-PINN_SHADES = LinearSegmentedColormap.from_list("pinn", ["#dd88c0", "#a8326f", "#5c0d3a"])
+PINN_SHADES = LinearSegmentedColormap.from_list("pinn", SHADES)
 # In this order. The first one is the fairer comparison, see docs/experiments.md.
 TITLES = {
     "mixed": "Problem mixed",

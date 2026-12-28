@@ -1,4 +1,5 @@
 import numpy as np
+import pandas as pd
 import pytest
 
 from pdepinn.app import figures, logic
@@ -78,3 +79,55 @@ def test_frame_maps_show_the_chosen_iteration():
     np.testing.assert_array_equal(late.data[0].z, last)
     assert "iteration 1" in early.layout.title.text
     assert "converged at 2" in late.layout.title.text
+
+
+@pytest.mark.parametrize("field", ["u", "error"])
+def test_pair_maps_share_their_colours(field):
+    left, right = make_result("pinn", scale=1.0), make_result("cg", scale=2.0)
+    maps = figures.pair_maps([left, right], field)
+    assert [figure.layout.title.text.split(":")[0] for figure in maps] == ["PINN", "CG"]
+    assert {(f.data[0].zmin, f.data[0].zmax) for f in maps} == {(0, getattr(right, field).max())}
+    np.testing.assert_array_equal(maps[0].data[0].z, getattr(left, field))
+
+
+def test_loss_plot():
+    figure = figures.loss_plot([(0, 1.0), (50, 0.1)], total=100)
+    (trace,) = figure.data
+    assert (list(trace.x), list(trace.y)) == ([0, 50], [1.0, 0.1])
+    assert figure.layout.yaxis.type == "log"
+    assert tuple(figure.layout.xaxis.range) == (0, 100)  # does not jump during the training
+
+
+def configurations() -> pd.DataFrame:
+    """The columns of pdepinn.report.comparison.summarise that the plot uses."""
+    fd = {"method": "cg", "threads": 1, "error_min": 1e-3, "error_max": 1e-3}
+    pinn = {"method": "pinn", "threads": 4, "nx": 63, "width": 20, "n_int": 64, "lbfgs_steps": 500}
+    return pd.DataFrame(
+        [
+            {**fd, "nx": 31, "cost_s": 0.2, "error": 1e-3},
+            {**fd, "nx": 15, "cost_s": 0.1, "error": 1e-2},
+            {**fd, "nx": 31, "cost_s": 0.1, "error": 1e-3, "threads": 4},
+            {**fd, "nx": 15, "cost_s": 0.9, "error": 1e-2, "method": "jacobi"},
+            {**pinn, "adam_steps": 5000, "cost_s": 9.0, "error": 3e-4, "error_min": 1e-4,
+             "error_max": 9e-4},
+            {**pinn, "adam_steps": 1000, "cost_s": 2.0, "error": np.inf, "error_min": 1e-2,
+             "error_max": np.inf},
+        ]
+    )  # fmt: skip
+
+
+def test_error_vs_time():
+    figure = figures.error_vs_time(configurations())
+    assert figure.layout.xaxis.type == figure.layout.yaxis.type == "log"
+    traces = {trace.name: trace for trace in figure.data}
+    assert list(traces) == [
+        "Jacobi, 1 thread", "CG, 1 thread", "CG + OpenMP, 4 threads",
+        "PINN, 1,500 steps", "PINN, 5,500 steps",
+    ]  # fmt: skip
+    cg = traces["CG, 1 thread"]
+    assert (list(cg.x), list(cg.y)) == ([0.1, 0.2], [1e-2, 1e-3])  # ordered by grid size
+    best = traces["PINN, 5,500 steps"]
+    np.testing.assert_allclose(best.error_y.array, [6e-4])
+    np.testing.assert_allclose(best.error_y.arrayminus, [2e-4])
+    # A diverged training is drawn at 1, the error of the answer u = 0.
+    assert list(traces["PINN, 1,500 steps"].y) == [1]

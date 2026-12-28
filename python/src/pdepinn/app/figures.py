@@ -3,13 +3,15 @@
 from collections.abc import Sequence
 
 import numpy as np
+import pandas as pd
 import plotly.graph_objects as go
 
 from pdepinn.app.logic import FdResult, Result, frame_at
 
 NAMES = {"jacobi": "Jacobi", "cg": "CG", "pinn": "PINN"}
 # One colour per method, the same in every chart (and in docs/images/convergence.png).
-COLORS = {"jacobi": "#257de0", "cg": "#f47230"}
+COLORS = {"jacobi": "#257de0", "cg": "#f47230", "pinn": "#a8326f"}
+PINN_SHADES = ["#dd88c0", COLORS["pinn"], "#5c0d3a"]  # few to many training steps
 
 # Light to dark in a single hue, so darker always means larger. Neither hue belongs to a method.
 SOLUTION_SCALE = ["#eaf6f4", "#a5d9d2", "#55b3a9", "#1c847a", "#0a4f49"]
@@ -103,4 +105,108 @@ def residual_plot(results: Sequence[FdResult]) -> go.Figure:
     longest = max(result.iterations for result in results)
     figure.update_xaxes(title="iteration", range=[0, longest], tickformat=",")
     figure.update_yaxes(type="log", exponentformat="power", dtick=2)
+    return figure
+
+
+def pair_maps(results: Sequence[Result], field: str) -> list[go.Figure]:
+    """The solution ("u") or the error ("error") of each result, all with the same colour range."""
+    text, scale = {
+        "u": ("solution u", SOLUTION_SCALE),
+        "error": ("error |u − u_exact|", ERROR_SCALE),
+    }[field]
+    zmax = max(float(getattr(result, field).max()) for result in results)
+    return [
+        _map(result, getattr(result, field), f"{NAMES[result.method]}: {text}", scale, 0, zmax)
+        for result in results
+    ]
+
+
+def loss_plot(history: Sequence[tuple[int, float]], total: int) -> go.Figure:
+    """Loss against training step. The axis always reaches to total, also during the training."""
+    steps, losses = zip(*history, strict=True)
+    figure = go.Figure(
+        go.Scatter(
+            x=steps,
+            y=losses,
+            mode="lines",
+            line={"color": COLORS["pinn"], "width": 2},
+            hovertemplate="step %{x:,}<br>loss %{y:.2e}<extra></extra>",
+        )
+    )
+    figure.update_layout(
+        title="Training loss", margin={"l": 0, "r": 0, "t": 48, "b": 0}, height=420
+    )
+    figure.update_xaxes(title="training step", range=[0, total], tickformat=",")
+    figure.update_yaxes(type="log", exponentformat="power")
+    return figure
+
+
+def error_vs_time(configs: pd.DataFrame) -> go.Figure:
+    """Relative error against wall-clock time, like docs/images/error_vs_time.png.
+
+    configs are the rows of pdepinn.report.comparison.summarise for one problem.
+    """
+    figure = go.Figure()
+    fd, pinn = configs[configs["method"] != "pinn"], configs[configs["method"] == "pinn"]
+    # Jacobi first, and one thread before several
+    for (method, threads), line in sorted(
+        fd.groupby(["method", "threads"]), key=lambda item: (item[0][0] == "cg", item[0][1])
+    ):
+        line = line.sort_values("nx")
+        parallel = threads > 1
+        name = f"{NAMES[method]}{' + OpenMP' if parallel else ''}"
+        figure.add_scatter(
+            x=line["cost_s"].tolist(),
+            y=line["error"].tolist(),
+            name=f"{name}, {threads} thread{'s' if parallel else ''}",
+            mode="lines+markers",
+            line={"color": COLORS[method], "width": 2, "dash": "dash" if parallel else "solid"},
+            marker={
+                "size": 9,
+                "color": "white" if parallel else COLORS[method],
+                "line": {"color": COLORS[method] if parallel else "white", "width": 1.5},
+            },
+            customdata=line["nx"].tolist(),
+            hovertemplate=f"{name}, n = %{{customdata}}<br>%{{x:.2g}} s<br>error %{{y:.1e}}"
+            "<extra></extra>",
+        )
+    groups = list(pinn.groupby(pinn["adam_steps"] + pinn["lbfgs_steps"]))
+    for i, (steps, group) in enumerate(groups):
+        # From the first to the last shade, also if there are more or fewer than three groups.
+        shade = PINN_SHADES[round(i * (len(PINN_SHADES) - 1) / max(len(groups) - 1, 1))]
+        # A diverged training has an infinite error. 1 is the error of the answer u = 0.
+        error, low, high = (
+            group[key].astype(float).clip(upper=1) for key in ("error", "error_min", "error_max")
+        )
+        figure.add_scatter(
+            x=group["cost_s"].tolist(),
+            y=error.tolist(),
+            error_y={
+                "array": (high - error).tolist(),
+                "arrayminus": (error - low).tolist(),
+                "thickness": 1.5,
+                "width": 0,
+            },
+            name=f"PINN, {int(steps):,} steps",
+            mode="markers",
+            marker={
+                "symbol": "diamond",
+                "size": 11,
+                "color": shade,
+                "line": {"color": "white", "width": 1},
+            },
+            customdata=group[["width", "n_int"]].astype(int).to_numpy().tolist(),
+            hovertemplate="PINN, width %{customdata[0]}, %{customdata[1]:,} points"
+            "<br>%{x:.3g} s<br>error %{y:.1e}<extra></extra>",
+        )
+    figure.update_layout(
+        title="Error against time",
+        margin={"l": 0, "r": 0, "t": 48, "b": 0},
+        height=480,
+        legend={"orientation": "h", "y": -0.18},
+    )
+    figure.update_xaxes(
+        type="log", title="wall-clock time in seconds", exponentformat="power", dtick=1
+    )
+    figure.update_yaxes(type="log", title="relative L2 error", exponentformat="power", dtick=1)
     return figure

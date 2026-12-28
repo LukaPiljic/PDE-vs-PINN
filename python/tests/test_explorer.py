@@ -1,18 +1,43 @@
 """Smoke tests: runs the app without a browser."""
 
+import shutil
 from pathlib import Path
 
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from pdepinn.app import logic
 from pdepinn.app.explorer import format_time
 
 APP = Path(__file__).parents[1] / "streamlit_app.py"
+DATA = Path(__file__).parent / "data"
+
+
+def script(results):
+    from pathlib import Path
+
+    from pdepinn.app import explorer
+
+    explorer.main(Path(results))
+
+
+def open_app(results: Path) -> AppTest:
+    return AppTest.from_function(script, default_timeout=60, args=(str(results),)).run()
 
 
 @pytest.fixture
-def app() -> AppTest:
-    return AppTest.from_file(APP, default_timeout=60).run()
+def app(tmp_path) -> AppTest:
+    """The app without saved results, so that the tests do not depend on what is in results/."""
+    return open_app(tmp_path)
+
+
+@pytest.fixture
+def app_with_results(tmp_path) -> AppTest:
+    """The app with a small comparison on sine, and one saved PINN."""
+    # The same columns as in a real results.csv, because both programs write them.
+    comparison = tmp_path / "laptop" / "2026-01-01" / "m4"
+    shutil.copytree(DATA / "comparison", comparison)
+    return open_app(tmp_path)
 
 
 def press_run(app: AppTest) -> dict[str, str]:
@@ -75,6 +100,48 @@ def test_rtol_is_used(app):
     before = press_run(app)
     app.sidebar.selectbox[0].set_value(1e-4)
     assert as_int(press_run(app)["CG iterations"]) < as_int(before["CG iterations"])
+
+
+# With whatever is in results/ now.
+def test_entry_point():
+    app = AppTest.from_file(APP, default_timeout=60).run()
+    assert not app.exception
+    assert [tab.label for tab in app.tabs] == ["Compare solvers", "Solution & error", "PINN vs FD"]
+
+
+def test_pinn_tab_without_results(app):
+    assert any("not here yet" in info.value for info in app.info)
+    assert app.button(key="train")
+
+
+def test_pinn_tab_shows_the_comparison(app_with_results):
+    app = app_with_results
+    assert not app.exception
+    assert any("times faster" in text.value for text in app.markdown)
+    cards = {card.label: card.value for card in app.metric}
+    assert cards["PINN training time"] == "0.86 s"
+    assert cards["CG solve time"].endswith("ms")
+    assert cards["PINN largest error"] == "8.80e-02"
+
+
+def test_live_training(app):
+    app.select_slider(key="live-steps").set_value(500)
+    app.select_slider(key="live-width").set_value(8)
+    app.button(key="train").click().run()
+    assert not app.exception
+    cards = {card.label: card.value for card in app.metric}
+    assert {"PINN training time", "CG solve time"} <= set(cards)
+    # The result stays when another widget is used.
+    app.sidebar.selectbox[0].set_value(1e-4).run()
+    assert {card.label: card.value for card in app.metric} == cards
+
+
+def test_live_choices_are_within_the_caps(app):
+    assert (
+        int(max(app.select_slider(key="live-width").options, key=int)) == logic.LIVE_CAPS["width"]
+    )
+    steps = [int(option.replace(",", "")) for option in app.select_slider(key="live-steps").options]
+    assert max(steps) == logic.LIVE_CAPS["adam_steps"]
 
 
 # Two digits of 99.7 ms would be "1e+02 ms".

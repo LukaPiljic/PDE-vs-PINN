@@ -3,9 +3,15 @@
 python/streamlit_app.py starts it.
 """
 
+import os
+from pathlib import Path
+
+import pandas as pd
 import streamlit as st
 
 from pdepinn.app import figures, logic
+from pdepinn.report.comparison import best_pinn, matching_fd, summarise
+from pdepinn.train import TrainConfig
 
 RTOLS = [1e-4, 1e-5, 1e-6, 1e-7, 1e-8, 1e-9, 1e-10]
 CHART_CONFIG = {"displaylogo": False}
@@ -118,6 +124,118 @@ def solution_tab(n: int, rtol: float, solver: str) -> None:
         st.caption("The error comes from replacing −Δu by the 5-point stencil. It shrinks like h².")
 
 
+def pinn_tab(results: Path) -> None:
+    comparison = logic.latest_comparison(results)
+    if comparison is None:
+        st.info("The measured comparison is not here yet. You can train a small PINN below.")
+    else:
+        measured(comparison)
+    st.divider()
+    live_training()
+
+
+def measured(comparison: Path) -> None:
+    """Show the runs of experiments/m4.toml, and one trained PINN next to CG."""
+    runs = logic.load_runs(comparison)
+    # mixed first, because sine makes CG look better than it usually is
+    problem = st.selectbox("Problem", sorted(set(runs["problem"])), key="measured", width=200)
+    configs = summarise(runs[runs["problem"] == problem])
+    st.plotly_chart(figures.error_vs_time(configs), config=CHART_CONFIG, key="error-vs-time")
+    st.markdown(headline(configs))
+    st.caption(
+        "Time is setup, solve and reconstruction for finite differences, and training for the "
+        "PINN, on the same CPU. Bars reach from the best to the worst seed."
+    )
+    saved = logic.load_saved(comparison)
+    if problem in saved:
+        st.subheader("The most accurate PINN next to CG")
+        side_by_side(saved[problem], key="measured")
+
+
+def headline(configs: pd.DataFrame) -> str:
+    """Say how much faster finite differences are at the error of the best PINN."""
+    pinn = best_pinn(configs)
+    fd = matching_fd(configs, pinn["error"])
+    text = f"The best PINN reaches an error of {pinn['error']:.1e} in {pinn['cost_s']:.3g} s."
+    if fd is None:
+        return f"{text} No finite-difference run is as accurate."
+    speedup = float(f"{pinn['cost_s'] / fd['cost_s']:.2g}")  # the times have no more digits
+    return (
+        f"{text} {figures.NAMES[fd['method']]} with n = {fd['nx']} is at least as accurate and "
+        f"**{speedup:,.0f} times faster**."
+    )
+
+
+def side_by_side(pinn: logic.PinnResult, key: str) -> None:
+    """Show a PINN on the left and CG on the same grid on the right, with the same colours."""
+    fd = run(pinn.problem, len(pinn.x) - 2, "cg", 1e-10)
+    left, right = st.columns(2)
+    cards = left.container(horizontal=True)
+    cards.metric("PINN training time", format_time(pinn.time_s), border=True)
+    cards.metric("PINN largest error", f"{pinn.error_max:.2e}", border=True)
+    cards = right.container(horizontal=True)
+    cards.metric("CG solve time", format_time(fd.time_s), border=True)
+    cards.metric("CG largest error", f"{fd.error_max:.2e}", border=True)
+    for field in ("u", "error"):
+        maps = figures.pair_maps([pinn, fd], field)
+        for column, method, figure in zip(st.columns(2), ("pinn", "cg"), maps, strict=True):
+            column.plotly_chart(figure, config=CHART_CONFIG, key=f"{key}-{field}-{method}")
+    st.caption(
+        f"Both maps in a row have the same colour range, so a pale error map means a much smaller "
+        f"error. The network has {pinn.n_params:,} weights. Evaluating it on this grid takes "
+        f"{format_time(pinn.t_infer_s)}, but a new problem needs a new training."
+    )
+
+
+@st.fragment  # a training redraws only this part of the page
+def live_training() -> None:
+    st.subheader("Train a small PINN live")
+    st.caption(
+        "It learns −Δu = f from 1,024 points and never sees the exact solution. This runs on the "
+        "server and can take a minute."
+    )
+    inputs = st.container(horizontal=True, vertical_alignment="bottom")
+    problem = inputs.selectbox("Problem", ["sine", "poly", "mixed"], key="live-problem", width=200)
+    width = inputs.select_slider("Neurons per layer", [8, 16, 32], value=16, key="live-width")
+    steps = inputs.select_slider(
+        "Adam steps", [500, 1000, 2000], value=1000, format_func="{:,}".format, key="live-steps"
+    )
+    if inputs.button("Train", type="primary", key="train"):
+        cfg = TrainConfig(
+            problem=problem,
+            width=width,
+            adam_steps=steps,
+            lbfgs_steps=100,
+            n_int=1024,
+            threads=min(4, os.cpu_count() or 1),
+            log_every=100,
+        )
+        st.session_state.live = show_training(cfg)
+    if "live" in st.session_state:
+        side_by_side(st.session_state.live, key="live")
+
+
+def show_training(cfg: TrainConfig) -> logic.PinnResult:
+    """Train and redraw the loss and the solution after every update. Return the last result."""
+    # Without the old result, which would otherwise stay on the page below the new training.
+    st.session_state.pop("live", None)
+    area = st.empty()
+    with area.container():
+        bar = st.progress(0.0)
+        left, right = (column.empty() for column in st.columns(2))
+    for update in logic.train_streaming(cfg):
+        optimiser = {"adam": "Adam", "lbfgs": "L-BFGS"}[update.phase]
+        bar.progress(
+            update.step / update.total, f"{optimiser}, step {update.step:,} of {update.total:,}"
+        )
+        loss = figures.loss_plot(update.result.loss_history, update.total)
+        left.plotly_chart(loss, config=CHART_CONFIG, key=f"live-loss-{update.step}")
+        solution = figures.heatmap(update.result)
+        right.plotly_chart(solution, config=CHART_CONFIG, key=f"live-solution-{update.step}")
+    area.empty()
+    return update.result
+
+
 def format_rtol(rtol: float) -> str:
     return f"{rtol:.0e}".replace("e-0", "e-")  # 1e-8 instead of 1e-08
 
@@ -132,19 +250,28 @@ def warn_if_not_converged(result: logic.FdResult) -> None:
         st.warning(f"{name} did not converge within {result.iterations:,} iterations.")
 
 
-def main() -> None:
+def main(results: Path) -> None:
+    """Draw the page. results is the directory results/ of the repository."""
     st.set_page_config(page_title="Poisson solver explorer", layout="wide")
     st.title("Poisson solver explorer")
-    st.markdown("−Δu = f on the unit square, solved with finite differences in C++.")
+    st.markdown(
+        "−Δu = f on the unit square, solved with finite differences in C++ and with a "
+        "neural network (PINN) in PyTorch."
+    )
     with st.sidebar:
         sidebar()
 
     inputs = st.session_state.get("inputs")
-    if inputs is None:
-        st.info("Choose a grid size in the sidebar and press Run.")
-        return
-    compare_solvers, solution_and_error = st.tabs(["Compare solvers", "Solution & error"])
-    with compare_solvers:
-        compare_tab(inputs["n"], inputs["rtol"])
-    with solution_and_error:
-        solution_tab(**inputs)
+    compare_solvers, solution_and_error, pinn = st.tabs(
+        ["Compare solvers", "Solution & error", "PINN vs FD"]
+    )
+    for tab in (compare_solvers, solution_and_error):
+        if inputs is None:
+            tab.info("Choose a grid size in the sidebar and press Run.")
+    if inputs is not None:
+        with compare_solvers:
+            compare_tab(inputs["n"], inputs["rtol"])
+        with solution_and_error:
+            solution_tab(**inputs)
+    with pinn:
+        pinn_tab(results)
