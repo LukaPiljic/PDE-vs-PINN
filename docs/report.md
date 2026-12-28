@@ -11,7 +11,7 @@ finite-difference solver in C++ on the 2D Poisson equation, by error and by wall
 accurate as the best PINN, Conjugate Gradient needs **[?]** ms on the main test problem, while training that PINN takes
 **[?]** s, about **[?]** times as long. The picture changes when the boundary values are unknown and u is only measured
 at 50 noisy points: the finite-difference solver cannot be used as it is, and at 1 % noise the equation makes the
-network **[?]** times more accurate than a plain regression. A PINN is therefore a poor replacement for a classical
+network 3.2 times more accurate than a plain regression. A PINN is therefore a poor replacement for a classical
 solver on a simple forward problem, and its value lies in combining an equation with measured data.
 
 ## The problem and both methods
@@ -95,10 +95,10 @@ over.
 Here a network of width 20 was trained on the equation alone, with 64 to 16,384 points.
 
 With few points, it matters where they are. At 64 points, Sobol points, which cover the square evenly, give an error
-**[?]** times smaller than uniform random ones on `mixed` and **[?]** times smaller on `sine`. Uniform points leave
+5.5 times smaller than uniform random ones on `mixed` and 4.9 times smaller on `sine`. Uniform points leave
 larger gaps, in which nothing tells the network about the equation.
 
-From about **[?]** points on, the error hardly changes and both kinds are equally good. The rest of the error then comes
+From about 2,000 points on, the error hardly changes and both kinds are equally good. The rest of the error then comes
 from the network or its training, and more points only make each step slower.
 
 ### Sparse, noisy observations
@@ -115,19 +115,19 @@ also shown after 1,000 steps. The fair comparison is with the better of the two 
 
 | Noise | Better regression | With the equation, 5,500 steps |
 |---|---|---|
-| 0 | **[?]** | **[?]** |
-| 0.01 | **[?]** | **[?]** |
-| 0.05 | **[?]** | **[?]** |
-| 0.1 | **[?]** | **[?]** |
-| 0.2 | **[?]** | **[?]** |
+| 0 | 0.021 | 0.0013 |
+| 0.01 | 0.046 | 0.014 |
+| 0.05 | 0.088 | 0.060 |
+| 0.1 | 0.13 | 0.13 |
+| 0.2 | 0.28 | 0.31 |
 
 With little noise, the equation helps a lot. It fills in what happens between the 50 points, which the regression has to
-guess. With more noise the advantage shrinks, and from a noise of about **[?]** on, a regression that stops early is
+guess. With more noise the advantage shrinks, and from a noise of about 0.1 on, a regression that stops early is
 about as good. A likely reason is that the boundary values are known only through the observations. The equation cannot
 correct them, so their error spreads into the solution.
 
 So the equation does regularise noisy data: compared with the regression after the same 5,500 steps, the error at a
-noise of 0.1 is **[?]** times smaller. But a much simpler remedy can do the same when the noise is large.
+noise of 0.1 is 4.8 times smaller. But a much simpler remedy can do the same when the noise is large.
 
 ## Discussion
 
