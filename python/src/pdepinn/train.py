@@ -7,15 +7,18 @@ change between steps, so the points stay fixed in this phase.
 
 import math
 import time
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 import torch
 from torch import Tensor, nn
 
+from pdepinn.evaluate import predict_on_grid
+from pdepinn.io import FdRun
 from pdepinn.losses import Batch, total_loss
 from pdepinn.model import build_model
 from pdepinn.problems import make_problem
-from pdepinn.sampling import sample_boundary, sample_interior
+from pdepinn.sampling import Observations, sample_boundary, sample_interior, sample_observations
 
 _DTYPES = {"float32": torch.float32, "float64": torch.float64}
 
@@ -30,8 +33,11 @@ class TrainConfig:
     width: int = 50
     depth: int = 4
     sampler: str = "sobol"
-    n_int: int = 4096
+    n_int: int = 4096  # 0 = train without the equation, only possible with observations
     n_bc_per_edge: int = 128
+    n_obs: int = 0  # observations of the exact solution at random points of an FD grid
+    obs_noise: float = 0.0  # standard deviation of their noise, in the unit of u
+    lam_data: float = 100.0  # weight of the data loss, only used if there are observations
     resample_every: int = 0  # Adam steps between new points, 0 = always the same points
     adam_steps: int = 5000
     adam_lr: float = 1e-3
@@ -53,8 +59,9 @@ class History:
     loss: list[float] = field(default_factory=list)
     pde: list[float] = field(default_factory=list)
     bc: list[float] = field(default_factory=list)
+    data: list[float] = field(default_factory=list)
     phase: list[str] = field(default_factory=list)  # "adam" or "lbfgs"
-    wall_s: list[float] = field(default_factory=list)  # seconds since the call of train
+    wall_s: list[float] = field(default_factory=list)  # seconds since the start of the training
     # Updates that L-BFGS really made. Fewer than asked for if round-off, or a diverged Adam phase,
     # leaves nothing to improve. The steps above are counted on, so that all runs share them.
     lbfgs_steps_done: int = 0
@@ -66,19 +73,36 @@ def _check(cfg: TrainConfig) -> None:
         raise ValueError(f"unknown dtype {cfg.dtype!r}, expected one of {sorted(_DTYPES)}")
     if cfg.log_every < 1:
         raise ValueError(f"log_every must be at least 1, got {cfg.log_every}")
-    for name in ("adam_steps", "lbfgs_steps", "resample_every"):
+    for name in ("n_int", "n_obs", "adam_steps", "lbfgs_steps", "resample_every"):
         if getattr(cfg, name) < 0:
             raise ValueError(f"{name} must not be negative, got {getattr(cfg, name)}")
-    if not 0 <= cfg.lam_bc < math.inf:  # also false for NaN
-        raise ValueError(f"lam_bc must be a number from 0 upwards, got {cfg.lam_bc}")
+    for name in ("lam_bc", "obs_noise", "lam_data"):
+        if not 0 <= getattr(cfg, name) < math.inf:  # the comparison is also false for NaN
+            raise ValueError(f"{name} must be a number from 0 upwards, got {getattr(cfg, name)}")
+    if cfg.n_int == 0 and cfg.n_obs == 0:
+        raise ValueError("n_int and n_obs are both 0, so there is nothing to learn from")
     try:
         torch.empty(0, device=cfg.device)
     except (AssertionError, RuntimeError) as error:  # which one depends on the PyTorch build
         raise ValueError(f"cannot use device {cfg.device!r}: {error}") from error
 
 
-def train(cfg: TrainConfig) -> tuple[nn.Module, History]:
-    """Train a new network. Every log_every steps and after each phase, log the losses."""
+def train(cfg: TrainConfig, run: FdRun | None = None) -> tuple[nn.Module, History]:
+    """Train a new network. Every log_every steps and after each phase, log the losses.
+
+    run gives the grid for the observations, so it is only needed if there are any.
+    """
+    for update in train_steps(cfg, run):  # noqa: B007, the last one is the result
+        pass
+    return update
+
+
+def train_steps(cfg: TrainConfig, run: FdRun | None = None) -> Iterator[tuple[nn.Module, History]]:
+    """Train like train, but yield the network and its history after every log.
+
+    Both are the same two objects every time, and the training goes on changing them. The time that
+    the caller takes between two updates does not count.
+    """
     start = time.perf_counter()
     _check(cfg)
     if cfg.threads is not None:
@@ -91,43 +115,66 @@ def train(cfg: TrainConfig) -> tuple[nn.Module, History]:
     # with neighbouring seeds would share points.
     seeds = torch.Generator().manual_seed(cfg.seed)
 
-    def new_batch() -> Batch:
+    def new_batch(observations: Observations | None = None) -> Batch:
         interior_seed, boundary_seed = torch.randint(2**31, (2,), generator=seeds).tolist()
+        interior = torch.empty(0, 2)
+        if cfg.n_int > 0:
+            interior = sample_interior(cfg.n_int, cfg.sampler, interior_seed)
         return Batch(
-            sample_interior(cfg.n_int, cfg.sampler, interior_seed).to(cfg.device, dtype),
+            interior.to(cfg.device, dtype),
             sample_boundary(cfg.n_bc_per_edge, boundary_seed).to(cfg.device, dtype),
+            observations,
         )
 
     batch = new_batch()
+    if cfg.n_obs > 0:
+        if run is None:
+            raise ValueError("observations need an FD run, whose grid they are on")
+        # Not run.u: its discretisation error would look like a second kind of noise.
+        exact = predict_on_grid(problem.exact, run.x, run.y)
+        seed = int(torch.randint(2**31, (1,), generator=seeds))
+        observed = sample_observations(exact, run.x, run.y, cfg.n_obs, cfg.obs_noise, seed)
+        batch = batch._replace(
+            observations=Observations(*(values.to(cfg.device, dtype) for values in observed))
+        )
     history = History()
 
     def log(step: int, phase: str) -> None:
-        loss, parts = total_loss(model, batch, problem, cfg.bc, cfg.lam_bc)
+        loss, parts = total_loss(model, batch, problem, cfg.bc, cfg.lam_bc, cfg.lam_data)
         history.step.append(step)
         history.loss.append(loss.item())
         history.pde.append(parts["pde"])
         history.bc.append(parts["bc"])
+        history.data.append(parts["data"])
         history.phase.append(phase)
         history.wall_s.append(time.perf_counter() - start)
 
+    def pause() -> Iterator[tuple[nn.Module, History]]:
+        nonlocal start
+        paused = time.perf_counter()
+        yield model, history
+        start += time.perf_counter() - paused
+
     log(0, "adam")
+    yield from pause()
 
     adam = torch.optim.Adam(model.parameters(), lr=cfg.adam_lr)
 
     def gradient() -> Tensor:
         """Compute the loss and its gradient. L-BFGS calls this several times per step."""
         model.zero_grad()
-        loss, _ = total_loss(model, batch, problem, cfg.bc, cfg.lam_bc)
+        loss, _ = total_loss(model, batch, problem, cfg.bc, cfg.lam_bc, cfg.lam_data)
         loss.backward()
         return loss
 
     for step in range(1, cfg.adam_steps + 1):
         if cfg.resample_every and step > 1 and (step - 1) % cfg.resample_every == 0:
-            batch = new_batch()
+            batch = new_batch(batch.observations)
         gradient()
         adam.step()
         if step % cfg.log_every == 0 or step == cfg.adam_steps:
             log(step, "adam")
+            yield from pause()
 
     # The tolerances are 0 because the defaults end the phase early: they are absolute, and the
     # changes of a small loss soon fall below them.
@@ -152,5 +199,4 @@ def train(cfg: TrainConfig) -> tuple[nn.Module, History]:
             n_iter = state["n_iter"]
         done += steps
         log(cfg.adam_steps + done, "lbfgs")
-
-    return model, history
+        yield from pause()

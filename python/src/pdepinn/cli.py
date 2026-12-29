@@ -51,20 +51,23 @@ _HELP = {
     "width": "neurons per hidden layer",
     "depth": "number of hidden layers",
     "sampler": "how the interior points are drawn",
-    "n_int": "number of interior points, a power of 2 for sobol",
+    "n_int": "number of interior points, a power of 2 for sobol, 0 = do not use the equation",
     "n_bc_per_edge": "number of boundary points on each edge",
+    "n_obs": "number of observations: values of the exact solution at grid points of --eval-run",
+    "obs_noise": "standard deviation of the noise in the observations, in the unit of u",
+    "lam_data": "weight of the loss at the observations, only used with --n-obs",
     "resample_every": "Adam steps between new points, 0 = always the same points",
     "adam_steps": "number of Adam steps",
     "adam_lr": "learning rate of Adam",
     "lbfgs_steps": "number of L-BFGS steps after Adam",
-    "seed": "seed of the weights and the points",
+    "seed": "seed of the weights, the points and the noise",
     "dtype": "precision of the network",
     "device": "PyTorch device, such as cpu or cuda",
     "threads": "number of CPU threads",
     "log_every": "steps between two entries of the loss history",
 }
 _CHOICES = {
-    "problem": ("sine", "poly"),
+    "problem": ("sine", "poly", "mixed"),
     "bc": ("soft", "hard"),
     "sampler": ("uniform", "sobol"),
     "dtype": ("float32", "float64"),
@@ -164,7 +167,7 @@ def _train_and_write(cfg: TrainConfig, eval_run: Path, out_dir: Path) -> None:
         (out_dir / name).unlink(missing_ok=True)
 
     git_sha = _git_sha()  # before training, because the checkout can move on in the meantime
-    model, history = train(cfg)
+    model, history = train(cfg, run)
     summary = {
         "git_sha": git_sha,
         "timestamp_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),

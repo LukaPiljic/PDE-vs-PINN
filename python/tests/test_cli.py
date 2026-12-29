@@ -56,6 +56,9 @@ def test_every_field_has_a_flag():
         sampler="uniform",
         n_int=100,
         n_bc_per_edge=11,
+        n_obs=17,
+        obs_noise=0.1,
+        lam_data=3.5,
         resample_every=5,
         adam_steps=12,
         adam_lr=0.01,
@@ -128,14 +131,26 @@ def test_end_to_end(tmp_path, restore_threads):
     np.testing.assert_allclose(predict_on_grid(model, fd.x, fd.y), u, rtol=1e-5)
 
 
+def test_observations_reach_the_summary_and_the_history(tmp_path, restore_threads):
+    argv = ["--eval-run", str(FD_RUN), "--out-dir", str(tmp_path), *TINY.split()]
+    assert main([*argv, "--n-obs", "9", "--obs-noise", "0.1", "--lam-data", "2"]) == 0
+    summary = json.loads((tmp_path / "summary.json").read_text())
+    assert (summary["n_obs"], summary["obs_noise"], summary["lam_data"]) == (9, 0.1, 2)
+    with (tmp_path / "history.csv").open(newline="") as file:
+        for row in csv.DictReader(file):
+            loss, pde, data = (float(row[key]) for key in ("loss", "pde", "data"))
+            assert loss == pytest.approx(pde + 2 * data, rel=1e-5)
+            assert data > 0
+
+
 # Training takes minutes, and the checkout can move on in the meantime.
 def test_git_sha_is_that_of_the_start(tmp_path, monkeypatch, restore_threads):
     train = cli.train
     monkeypatch.setattr(cli, "_git_sha", lambda: "before")
 
-    def train_and_commit(cfg):
+    def train_and_commit(cfg, run):
         monkeypatch.setattr(cli, "_git_sha", lambda: "after")
-        return train(cfg)
+        return train(cfg, run)
 
     monkeypatch.setattr(cli, "train", train_and_commit)
     assert main(["--eval-run", str(FD_RUN), "--out-dir", str(tmp_path), *TINY.split()]) == 0

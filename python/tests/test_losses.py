@@ -4,10 +4,10 @@ import pytest
 import torch
 from torch import Tensor, nn
 
-from pdepinn.losses import Batch, bc_loss, pde_loss, pde_residual, total_loss
+from pdepinn.losses import Batch, bc_loss, data_loss, pde_loss, pde_residual, total_loss
 from pdepinn.model import build_model
 from pdepinn.problems import Problem, make_problem
-from pdepinn.sampling import sample_boundary, sample_interior
+from pdepinn.sampling import Observations, sample_boundary, sample_interior
 
 
 class ScaledExact(nn.Module):
@@ -26,7 +26,7 @@ def make_batch(dtype: torch.dtype = torch.float64) -> Batch:
     return Batch(interior.to(dtype), boundary.to(dtype))
 
 
-@pytest.mark.parametrize("name", ["sine", "poly"])
+@pytest.mark.parametrize("name", ["sine", "poly", "mixed"])
 def test_exact_solution_has_zero_loss(name):
     problem, batch = make_problem(name), make_batch()
     model = ScaledExact(problem)
@@ -51,11 +51,48 @@ def test_total_loss_weights_the_boundary():
     model = ScaledExact(problem, shift=2)
     loss, parts = total_loss(model, batch, problem, bc="soft", lam_bc=10)
     assert loss.item() == pytest.approx(40, rel=1e-12)
-    assert parts == pytest.approx({"pde": 0, "bc": 4}, abs=1e-12)
+    assert parts == pytest.approx({"pde": 0, "bc": 4, "data": 0}, abs=1e-12)
 
     loss, parts = total_loss(model, batch, problem, bc="hard", lam_bc=10)
     assert loss.item() == pytest.approx(0, abs=1e-12)
     assert parts["bc"] == 0
+
+
+def observe(problem: Problem, n: int = 10) -> Observations:
+    xy = sample_interior(n, "uniform", seed=0).double()
+    return Observations(xy, problem.exact(xy))
+
+
+@pytest.mark.parametrize("name", ["sine", "poly", "mixed"])
+def test_data_loss_is_zero_only_for_the_exact_solution(name):
+    problem = make_problem(name)
+    observations = observe(problem)
+    assert data_loss(ScaledExact(problem), *observations).item() == 0
+    assert data_loss(ScaledExact(problem, shift=3), *observations).item() == pytest.approx(9)
+    assert data_loss(ScaledExact(problem, scale=0.5), *observations).item() > 0
+
+
+# u + 2 has pde = 0 and misses the boundary values and the observations by 2, so bc = data = 4.
+@pytest.mark.parametrize(("bc", "expected"), [("soft", 10 * 4 + 5 * 4), ("hard", 5 * 4)])
+def test_total_loss_weights_the_observations(bc, expected):
+    problem = make_problem("sine")
+    batch = make_batch()._replace(observations=observe(problem))
+    model = ScaledExact(problem, shift=2)
+    loss, parts = total_loss(model, batch, problem, bc, lam_bc=10, lam_data=5)
+    assert loss.item() == pytest.approx(expected, rel=1e-12)
+    assert parts["data"] == pytest.approx(4, rel=1e-12)
+
+
+# 2u does not solve the equation. Without interior points, nothing may tell.
+def test_without_interior_points_the_equation_is_left_out():
+    problem = make_problem("sine")
+    observations = observe(problem)
+    batch = make_batch()._replace(interior=torch.empty(0, 2), observations=observations)
+    loss, parts = total_loss(ScaledExact(problem, 2), batch, problem, "hard", 1, lam_data=5)
+    assert parts["pde"] == 0
+    assert loss.item() == pytest.approx(5 * observations.u.square().mean().item())
+    with pytest.raises(ValueError, match="nothing to train on"):
+        total_loss(ScaledExact(problem), batch._replace(observations=None), problem, "hard", 1)
 
 
 @pytest.mark.parametrize("bc", ["soft", "hard"])

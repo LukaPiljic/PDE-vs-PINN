@@ -1,0 +1,61 @@
+# Does the equation help to reconstruct u from a few noisy observations? m4.toml explains the format.
+#
+# The boundary values are unknown here: bc is "soft" with weight 0, so no network is told about them.
+# With them, the equation alone would determine u, and noisy observations could only do harm. Without
+# them, neither FD nor a PINN can solve the equation, because it has infinitely many solutions.
+#
+# n_int = 0 leaves the equation out, which makes the training a plain regression. All other settings
+# are the same, and so are the observations of runs with the same seed.
+#
+# 5 noise levels × with and without equation × 2 lengths × 5 seeds = 100 trainings, and 1 FD run that
+# provides the grid.
+
+problems = ["sine"] # its largest value is 1, so obs_noise = 0.1 is 10 % of it
+
+[env]
+OMP_PROC_BIND = "close"
+OMP_PLACES = "cores"
+
+[fd]
+repeats = 1
+rtol = 1e-10
+max_iters = 100000
+
+[[fd.matrix]]
+solver = ["cg"]
+nx = [63]
+threads = [1]
+
+[pinn]
+threads = 4
+bc = "soft"
+lam_bc = 0
+n_obs = 50
+lam_data = 100 # better than 1 and 10000 in trials with a noise of 0, 0.01 and 0.1
+width = 20
+depth = 4
+sampler = "sobol"
+resample_every = 0
+adam_lr = 1e-3
+dtype = "float32"
+device = "cpu"
+
+[pinn.eval_run]
+solver = "cg"
+nx = 63
+threads = 1
+
+[pinn.matrix]
+seed = [0, 1, 2, 3, 4] # more than elsewhere, because the seed also decides where u is observed
+obs_noise = [0.0, 0.01, 0.05, 0.1, 0.2]
+n_int = [0, 1024]
+
+# A regression that is trained for long fits the noise. Stopping early is the usual remedy, so the
+# comparison would be unfair without it.
+[[pinn.steps]]
+adam_steps = 1000
+lbfgs_steps = 0
+
+[[pinn.steps]]
+adam_steps = 5000
+lbfgs_steps = 500

@@ -1,0 +1,45 @@
+# How many collocation points does the PINN need, and do Sobol points help? Trains it on the equation
+# alone, with 64 to 16384 interior points. m4.toml explains the format.
+#
+# 9 numbers of points × 2 samplers × 2 problems × 3 seeds = 108 trainings, and 2 FD runs that provide
+# the grid on which the error is measured.
+
+problems = ["mixed", "sine"]
+
+[env]
+OMP_PROC_BIND = "close"
+OMP_PLACES = "cores"
+
+[fd]
+repeats = 1
+rtol = 1e-10
+max_iters = 100000
+
+[[fd.matrix]]
+solver = ["cg"]
+nx = [63]
+threads = [1]
+
+[pinn]
+threads = 4
+bc = "hard"
+width = 20 # the smaller network of m4.toml, because 50 takes 2 to 3 times as long
+depth = 4
+resample_every = 0 # new points during the training would hide how many there are
+adam_lr = 1e-3
+dtype = "float32"
+device = "cpu"
+
+[pinn.eval_run]
+solver = "cg"
+nx = 63
+threads = 1
+
+[pinn.matrix]
+seed = [0, 1, 2]
+sampler = ["sobol", "uniform"]
+n_int = [64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384]
+
+[[pinn.steps]]
+adam_steps = 5000
+lbfgs_steps = 500

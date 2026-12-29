@@ -1,0 +1,23 @@
+name: Feature request
+description: An idea for the solver, the PINN, the app or the comparison
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is missing?
+      description: What do you want to do that does not work today?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: How could it work? A command, an option or a sketch is enough.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives
+      description: Other ways that you have tried or thought of.

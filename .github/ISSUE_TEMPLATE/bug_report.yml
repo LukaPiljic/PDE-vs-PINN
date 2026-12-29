@@ -1,0 +1,52 @@
+name: Bug report
+description: Something crashes, does not build or gives a wrong result
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Also say what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce it
+      description: The exact commands, starting from a fresh clone if possible.
+      placeholder: |
+        cmake --preset release
+        cmake --build --preset release
+        build/release/cpp/apps/pde_solve --nx 63 --problem sine --out-dir out/
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part?
+      options:
+        - C++ solver (pde_solve, pde_bench)
+        - PINN (pinn-train)
+        - App
+        - Scripts, experiments or figures
+        - Documentation
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: The error message, or summary.json if the run finished. Remove anything private.
+      render: text
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: |
+        Commit (git rev-parse --short HEAD):
+        Operating system:
+        Compiler and version:
+        CMake and Python version:
+    validations:
+      required: true

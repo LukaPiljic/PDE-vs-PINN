@@ -105,8 +105,8 @@ py::dict solve(const std::string& problem_name, std::int64_t nx, std::optional<s
 
 constexpr const char* solve_doc = R"(Solve -Δu = f on the unit square with nx × ny interior points.
 
-problem is "sine" or "poly", solver is "cg" or "jacobi", and ny defaults to nx. The solver stops
-once the relative residual is at most rtol, or after max_iters iterations.
+problem is "sine", "poly" or "mixed", solver is "cg" or "jacobi", and ny defaults to nx. The solver
+stops once the relative residual is at most rtol, or after max_iters iterations.
 
 Returns a dict:
   u, u_exact          float64 arrays of shape (ny + 2, nx + 2), boundary included. u[j, i] is the

@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Test problem `mixed`, on which CG has to work and the stencil has an error. `sine` and `poly` each lack one of the
+  two. It is available in `pde_solve`, `pinn-train` and the solver explorer.
+- `docs/experiments.md`, the rules of the comparison between both methods, and `experiments/m4.toml`, its runs.
+- `scripts/run_experiments.py`, which does all these runs and continues after an interruption.
+- `pdepinn.report.collect`, which gathers the results of both programs in one CSV.
+- `Makefile` with `make experiments` and `make figures`.
+- `scripts/plot_error_vs_time.py`, which plots the error of all methods against their time.
+- Noisy observations of u as training data: `--n-obs`, `--obs-noise` and `--lam-data` of `pinn-train`. `--n-int 0`
+  leaves the equation out.
+- `docs/report.md`, the report on the comparison.
+- `make data-needs`, which measures how many interior points and observations the PINN needs, and
+  `scripts/plot_collocation.py` and `scripts/plot_observations.py`, which plot the results.
+- `python/streamlit_app.py` and `packages.txt`, which Streamlit Community Cloud needs to host the app, and
+  `docs/deployment.md`, which explains how.
+- The app shows the comparison, puts a trained PINN next to CG and Jacobi, and trains a small PINN live.
+- A 3D surface of the solution and the error in the app, and a dark theme.
+- `make app-data`, which saves the trained PINNs for the app.
+
+### Changed
+
+- The app is started from the root of the repository with
+  `uv run --project python streamlit run python/streamlit_app.py`. Its theme moved there too.
+- The app has a new design: one page without tabs that opens with a finished race between the methods.
+- The Python module compiles with GCC 10, the compiler of Streamlit Community Cloud.
+
 ## [0.3.0] - 2026-12-27
 
 The PINN (milestone 3).

@@ -14,9 +14,11 @@ import pytest
 import torch
 
 from pdepinn.cli import main
+from pdepinn.report.collect import collect
 
 ROOT = Path(__file__).parents[2]
-FD_RUN = Path(__file__).parent / "data" / "sine_7x5"
+DATA = Path(__file__).parent / "data"
+FD_RUN = DATA / "sine_7x5"
 TINY = (
     "--width 8 --depth 2 --n-int 64 --n-bc-per-edge 8 --adam-steps 4 --lbfgs-steps 2 "
     "--log-every 2 --threads 1"
@@ -145,6 +147,81 @@ def test_plot_scaling(tmp_path):
     assert "no run with 1 thread for n = 500" in result.stderr
 
 
+# Invented numbers. CG with n = 31 is as accurate as the best PINN on sine, no FD run is on mixed.
+def test_plot_error_vs_time(tmp_path):
+    fd = json.loads((FD_RUN / "summary.json").read_text())
+    pinn = json.loads((DATA / "pinn_sine_7x5" / "summary.json").read_text())
+    times = {"t_setup_s": 0.0, "t_reconstruct_s": 0.0}
+    for problem, best in (("sine", 1e-4), ("mixed", 1e-9)):
+        summaries = [
+            *(fd | times | {"nx": n, "ny": n, "error_l2": error, "t_solve_s": time}
+              for n, error, time in ((15, 1e-3, 0.1), (31, 1e-5, 0.5))),
+            fd | {"solver": "jacobi", "converged": False},
+            pinn | {"error_l2": best, "t_train_s": 60.0, "t_infer_s": 0.002},
+            pinn | {"adam_steps": 7, "error_l2": 1e-2, "t_train_s": 6.0},
+            pinn | {"seed": 1, "width": 9, "error_l2": None},  # diverged
+        ]  # fmt: skip
+        for number, summary in enumerate(summaries):
+            run_dir = tmp_path / "raw" / f"{problem}_{number}"
+            run_dir.mkdir(parents=True)
+            (run_dir / "summary.json").write_text(json.dumps(summary | {"problem": problem}))
+    collect(tmp_path / "raw").to_csv(tmp_path / "results.csv", index=False)
+
+    result = run_script("plot_error_vs_time.py", tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert "skipping sine_2: not converged" in result.stdout
+    assert "Evaluating it on the grid takes 2 ms." in result.stdout
+    assert "CG with n = 31 reaches 2.0e-05 after 0.5 s, 120 times faster." in result.stdout
+    assert "No FD run is as accurate." in result.stdout
+    assert "| CG, n = 31 | 2.0e-05 | 0.5 |" in result.stdout
+    assert "| 2.0e-04 (2.0e-04 to 2.0e-04) | 60 |" in result.stdout
+    assert (tmp_path / "error_vs_time.png").stat().st_size > 0
+
+
+def write_pinn_results(directory: Path, runs: list[dict]) -> None:
+    """Write results.csv for trainings with these differences from the one in data."""
+    base = json.loads((DATA / "pinn_sine_7x5" / "summary.json").read_text())
+    fd = json.loads((FD_RUN / "summary.json").read_text())
+    for number, summary in enumerate([fd, *(base | run for run in runs)]):
+        run_dir = directory / "raw" / str(number)
+        run_dir.mkdir(parents=True)
+        (run_dir / "summary.json").write_text(json.dumps(summary))
+    collect(directory / "raw").to_csv(directory / "results.csv", index=False)
+
+
+# Invented numbers. For sine, the relative error is 2 error_l2.
+def test_plot_collocation(tmp_path):
+    runs = [
+        {"sampler": sampler, "n_int": n, "seed": seed, "error_l2": scale * (seed + 1) / n}
+        for sampler, scale in (("sobol", 0.032), ("uniform", 0.32))
+        for n in (64, 128)
+        for seed in (0, 1, 2)
+    ]
+    write_pinn_results(tmp_path, runs)
+    result = run_script("plot_collocation.py", tmp_path)
+    assert result.returncode == 0, result.stderr
+    row = "| 64 | 2.0e-03 (1.0e-03 to 3.0e-03) | 2.0e-02 (1.0e-02 to 3.0e-02) |"
+    assert row in result.stdout
+    assert (tmp_path / "collocation.png").stat().st_size > 0
+
+
+def test_plot_observations(tmp_path):
+    runs = [
+        {"n_obs": 50, "lam_data": 100.0, "n_int": n_int, "obs_noise": noise, "adam_steps": steps,
+         "lbfgs_steps": 0, "error_l2": 0.05 if n_int else 0.25}
+        for n_int in (0, 64)
+        for noise in (0.0, 0.1)
+        for steps in (10, 20)
+    ]  # fmt: skip
+    write_pinn_results(tmp_path, runs)
+    result = run_script("plot_observations.py", tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert "| Noise | observations only, 10 steps | observations only, 20 steps |" in result.stdout
+    only, equation = "5.0e-01 (5.0e-01 to 5.0e-01)", "1.0e-01 (1.0e-01 to 1.0e-01)"
+    assert f"| 0.1 | {only} | {only} | {equation} | {equation} |" in result.stdout
+    assert (tmp_path / "observations.png").stat().st_size > 0
+
+
 def test_capture_env_writes_json_without_the_host_name(tmp_path):
     out = tmp_path / "new" / "env.json"
     subprocess.run([ROOT / "scripts" / "capture_env.sh", out], check=True, capture_output=True)
@@ -184,3 +261,33 @@ def test_from_pde_solve_to_csv(tmp_path):
     # its distance to the C++ solution is about the error of the latter.
     assert float(pinn["error_l2"]) < 0.2 * fd_error
     assert float(pinn["diff_l2"]) == pytest.approx(fd_error, rel=0.2)
+
+
+def test_export_app_runs(tmp_path):
+    raw = tmp_path / "m4" / "raw"
+    shutil.copytree(FD_RUN, raw / "fd" / "cg")
+    before = torch.get_num_threads()
+    for seed in range(3):
+        out_dir = raw / "pinn" / str(seed)
+        argv = ["--eval-run", str(FD_RUN), "--out-dir", str(out_dir), *TINY.split()]
+        assert main([*argv, "--seed", str(seed)]) == 0
+    torch.set_num_threads(before)
+    results = collect(raw)
+    results.to_csv(tmp_path / "m4" / "results.csv", index=False)
+
+    result = run_script("export_app_runs.py", tmp_path / "m4")
+    assert result.returncode == 0, result.stderr
+    exported = tmp_path / "m4" / "app" / "sine"
+    assert {path.name for path in exported.iterdir()} == {
+        "summary.json", "u_pinn.npy", "history.csv",
+    }  # fmt: skip
+    errors = results[results["method"] == "pinn"]["error_l2"]
+    assert json.loads((exported / "summary.json").read_text())["error_l2"] == errors.median()
+
+
+# raw/ is not in git, so a fresh clone cannot export anything.
+def test_export_app_runs_without_raw_fails(tmp_path):
+    (tmp_path / "results.csv").write_text("run,method,problem,rel_error_l2,converged,cost_s\n")
+    result = run_script("export_app_runs.py", tmp_path)
+    assert result.returncode == 1
+    assert "raw" in result.stderr

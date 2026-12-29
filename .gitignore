@@ -21,6 +21,7 @@ __pycache__/
 # Generated data
 *.npy
 !**/tests/data/**/*.npy
+!results/**/app/**/*.npy
 *.pt
 results/**/raw/
 

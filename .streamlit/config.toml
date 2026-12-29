@@ -1,0 +1,63 @@
+# Streamlit reads this file from the folder it is started in, so start the app from here:
+#   uv run --project python streamlit run python/streamlit_app.py
+
+# Barlow and Barlow Condensed. app/static/ is the folder python/static/, next to streamlit_app.py.
+[server]
+enableStaticServing = true
+
+[[theme.fontFaces]]
+family = "Barlow"
+url = "app/static/Barlow-Regular.woff2"
+weight = 400
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Barlow"
+url = "app/static/Barlow-Medium.woff2"
+weight = 500
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Barlow"
+url = "app/static/Barlow-SemiBold.woff2"
+weight = 600
+style = "normal"
+
+[[theme.fontFaces]]
+family = "BarlowCondensed"
+url = "app/static/BarlowCondensed-SemiBold.woff2"
+weight = 600
+style = "normal"
+
+[[theme.fontFaces]]
+family = "BarlowCondensed"
+url = "app/static/BarlowCondensed-Bold.woff2"
+weight = 700
+style = "normal"
+
+[theme]
+baseFontSize = 17
+font = "Barlow, sans-serif"
+headingFont = "BarlowCondensed, sans-serif"
+headingFontWeights = [700, 600, 600]
+baseRadius = "small"
+
+# Visitors get the one that matches their system, and can switch in the menu. The colours of the
+# charts for both are in python/src/pdepinn/app/figures.py.
+[theme.light]
+primaryColor = "#17181c"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#eef0f3"
+textColor = "#17181c"
+
+[theme.dark]
+primaryColor = "#7db4f5"
+backgroundColor = "#0b1730"
+secondaryBackgroundColor = "#1a2b4d"
+textColor = "#eaf2fb"
+
+[client]
+toolbarMode = "viewer" # no developer options such as the Deploy button
+
+[browser]
+gatherUsageStats = false

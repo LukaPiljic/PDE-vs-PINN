@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: If you use this software, please cite it as below.
+type: software
+title: PDE Solver vs PINN
+abstract: >-
+  A finite-difference solver in C++20 and a physics-informed neural network (PINN) in PyTorch for the
+  2D Poisson equation, compared by accuracy, wall-clock time and data needs.
+authors:
+  - family-names: Piljic
+    given-names: Luka
+repository-code: https://github.com/LukaPiljic/PDE-vs-PINN
+license: MIT
+# Change both with every release.
+version: 0.3.0
+date-released: 2026-12-27
+keywords:
+  - partial differential equations
+  - finite differences
+  - conjugate gradient
+  - OpenMP
+  - physics-informed neural networks
+  - PyTorch

@@ -1,0 +1,74 @@
+# The runs of the comparison between finite differences (FD) and the PINN. docs/experiments.md
+# explains the choices.
+#
+# Lists in a matrix are multiplied: every combination of their values is one configuration, and the
+# first list changes slowest. Except for repeats, the keys below [fd] and [pinn] are the options of
+# pde_solve and pinn-train, with _ instead of -. threads is OMP_NUM_THREADS for pde_solve and
+# --threads for pinn-train.
+#
+# Per problem: 14 FD configurations × 5 repeats = 70 runs, and 12 PINN configurations × 3 seeds =
+# 36 runs. Run them one at a time on a quiet machine, or the times are too large.
+
+problems = ["sine", "mixed"]
+
+# Set for all runs. PyTorch uses OpenMP too, so this also pins the threads of the PINN.
+[env]
+OMP_PROC_BIND = "close"
+OMP_PLACES = "cores"
+
+[fd]
+repeats = 5 # the errors are always the same, the times are not
+rtol = 1e-10
+max_iters = 400000 # Jacobi needs about 306,000 for sine at nx = 255
+
+# Not above nx = 255: at 511, Jacobi would need about 1.2 million iterations.
+[[fd.matrix]]
+solver = ["jacobi"]
+nx = [15, 31, 63, 127, 255]
+threads = [1]
+
+[[fd.matrix]]
+solver = ["cg"]
+nx = [15, 31, 63, 127, 255, 511, 1023]
+threads = [1]
+
+# Grids below 250,000 interior points always use one thread (parallel.hpp), so more threads change
+# nothing at nx = 255 and below.
+[[fd.matrix]]
+solver = ["cg"]
+nx = [511, 1023]
+threads = [4]
+
+[pinn]
+threads = 4
+bc = "hard"       # the best boundary condition and sampler of the sweep in scripts/sweep_pinn.sh
+sampler = "sobol"
+depth = 4
+resample_every = 0
+adam_lr = 1e-3
+dtype = "float32"
+device = "cpu"
+
+# The FD run for --eval-run, one of the runs above. The error of the PINN is measured on its grid.
+[pinn.eval_run]
+solver = "cg"
+nx = 63
+threads = 1
+
+[pinn.matrix]
+seed = [0, 1, 2] # first, so that a sweep that was stopped early has complete comparisons
+width = [20, 50]
+n_int = [1024, 4096] # powers of 2, for sobol
+
+# Multiplied with the matrix above. The two numbers belong together, so they are not two lists.
+[[pinn.steps]]
+adam_steps = 1000
+lbfgs_steps = 100
+
+[[pinn.steps]] # the defaults of pinn-train
+adam_steps = 5000
+lbfgs_steps = 500
+
+[[pinn.steps]]
+adam_steps = 20000
+lbfgs_steps = 2000

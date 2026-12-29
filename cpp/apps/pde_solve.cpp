@@ -47,7 +47,7 @@ void add_options(CLI::App& app, CliOptions& options) {
     const CLI::Range grid_size(std::size_t{1}, std::size_t{1'000'000});
     app.add_option("--nx", options.nx, "Interior points in x")->required()->check(grid_size);
     app.add_option("--ny", options.ny, "Interior points in y (default: nx)")->check(grid_size);
-    app.add_option("--problem", options.problem, "sine or poly")->capture_default_str();
+    app.add_option("--problem", options.problem, "sine, poly or mixed")->capture_default_str();
     app.add_option("--solver", options.solver, "cg or jacobi")->capture_default_str();
     app.add_option("--rtol", options.solver_options.rtol, "Relative residual to reach")
         ->capture_default_str();

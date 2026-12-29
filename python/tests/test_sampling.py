@@ -1,10 +1,11 @@
-"""The contracts of the point samplers."""
+"""The contracts of the point samplers and of the observations."""
 
+import numpy as np
 import pytest
 import torch
 from torch import Tensor
 
-from pdepinn.sampling import sample_boundary, sample_interior
+from pdepinn.sampling import sample_boundary, sample_interior, sample_observations
 
 
 def points_per_cell(xy: Tensor) -> Tensor:
@@ -65,3 +66,45 @@ def test_bad_input_raises():
         sample_interior(0, "uniform", seed=0)
     with pytest.raises(ValueError, match="at least 1"):
         sample_boundary(0, seed=0)
+
+
+# The grid is not square and no two of its values are equal, so swapped indices would show.
+X, Y = np.linspace(0, 1, 7), np.linspace(0, 1, 5)
+U = X[None, :] + 10 * Y[:, None]
+
+
+def test_observations_without_noise_are_the_values_of_the_grid():
+    xy, u = sample_observations(U, X, Y, n=15, noise=0, seed=0)
+    assert (xy.shape, u.shape) == ((15, 2), (15, 1))
+    np.testing.assert_allclose(u[:, 0], xy[:, 0] + 10 * xy[:, 1], rtol=1e-14)
+    # All 5 × 3 interior points, each of them once.
+    assert {tuple(point) for point in xy.tolist()} == {(x, y) for x in X[1:-1] for y in Y[1:-1]}
+
+
+def test_noise_has_the_given_standard_deviation():
+    x = np.linspace(0, 1, 102)
+    exact, noisy, other = (
+        sample_observations(np.ones((102, 102)), x, x, 10000, noise, seed)
+        for noise, seed in ((0, 0), (0.1, 0), (0.1, 1))
+    )
+    error = noisy.u - exact.u
+    assert error.std().item() == pytest.approx(0.1, rel=0.05)  # 7 times its standard error
+    assert abs(error.mean().item()) < 0.005
+    assert torch.equal(noisy.xy, exact.xy)
+    assert not torch.equal(noisy.u, other.u)
+    assert not torch.equal(noisy.xy, other.xy)
+
+
+def test_same_seed_same_observations():
+    first, second = (sample_observations(U, X, Y, 5, 0.1, seed=3) for _ in range(2))
+    assert torch.equal(first.xy, second.xy)
+    assert torch.equal(first.u, second.u)
+
+
+@pytest.mark.parametrize(
+    ("n", "noise", "message"),
+    [(16, 0.1, "only 15"), (0, 0.1, "at least 1"), (5, -0.1, "noise"), (5, float("nan"), "noise")],
+)
+def test_impossible_observations_raise(n, noise, message):
+    with pytest.raises(ValueError, match=message):
+        sample_observations(U, X, Y, n, noise, seed=0)

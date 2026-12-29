@@ -1,6 +1,9 @@
 # PDE Solver vs PINN
 
 [![C++](https://github.com/LukaPiljic/PDE-vs-PINN/actions/workflows/cpp.yml/badge.svg?branch=main)](https://github.com/LukaPiljic/PDE-vs-PINN/actions/workflows/cpp.yml)
+[![Python](https://github.com/LukaPiljic/PDE-vs-PINN/actions/workflows/python.yml/badge.svg?branch=main)](https://github.com/LukaPiljic/PDE-vs-PINN/actions/workflows/python.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Try it live](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://pde-vs-pinn-cyskj5vkuv94wcmxtifyvq.streamlit.app/)
 
 This project solves the 2D Poisson equation in two ways:
 1. with a classical finite-difference solver in C++20
@@ -9,20 +12,41 @@ This project solves the 2D Poisson equation in two ways:
 The goal is to compare both on accuracy, runtime and data
 needs.
 
-> **Status: work in progress.** The C++ solver, which can use several threads, an app to explore it, and the PINN are
-> complete. The comparison of both methods comes next.
+![Relative error against wall-clock time for finite differences and the PINN, on two problems](docs/images/error_vs_time.png)
+
+At the same accuracy, Conjugate Gradient (CG) is about 44,000 times faster than training the best PINN on the problem
+`mixed`, and about 3,700 times faster on `sine`. Finer grids also make the finite-difference error smaller at a
+predictable rate, while training the PINN for 22,000 instead of 5,500 steps makes its error at most 2.2 times smaller.
+The [report](docs/report.md) explains why, and where a PINN is worth it.
+
+> **Status:** the C++ solver, the PINN, the comparison and the app are complete.
+
+## Contents
+
+- [The problem](#the-problem)
+- [Results](#results)
+- [The PINN](#the-pinn)
+- [The comparison](#the-comparison)
+- [Solver explorer](#solver-explorer)
+- [Quick start](#quick-start)
+- [Test](#test)
+- [Layout](#layout)
+- [What I learned](#what-i-learned)
+- [Contributing](#contributing)
+- [License](#license)
 
 ## The problem
 
 −Δu = f on the unit square, with u = g on the boundary. The solver uses the 5-point stencil on an nx × ny grid of
 interior points and never stores the matrix. The linear system is solved with Jacobi or Conjugate Gradient (CG).
 
-Two test problems have a known solution, so the error can be measured exactly:
+Three test problems have a known solution, so the error can be measured exactly:
 
 | Problem | Exact solution u |
 |---|---|
 | `sine` | sin(πx) sin(πy) |
 | `poly` | x(1−x) y(1−y) |
+| `mixed` | x(1−x) y(1−y) + sin(2πx) sin(2πy) / 160 |
 
 ## Results
 
@@ -77,25 +101,42 @@ scripts/sweep_pinn.sh
 uv run --project python scripts/plot_pinn.py results/<machine>/<date>/pinn
 ```
 
+## The comparison
+
+The results are in the [report](docs/report.md). [docs/experiments.md](docs/experiments.md) explains what is compared
+and how. To run everything, which takes a few hours on a quiet machine:
+
+```bash
+make experiments
+```
+
+This writes `results.csv`, with one row per run, to `results/<machine>/<date>/m4/`. If you stop it, the same command
+continues where it was. `make figures` draws the convergence plot above and the plot of error against time from the
+existing results, without running anything. `make data-needs` and `make figures` do the same for two experiments with
+the PINN alone: how many interior points it needs, and how well it reconstructs u from noisy observations.
+
+`make app-data` copies the best trained PINNs to `results/<machine>/<date>/m4/app/`, where the
+[app](#solver-explorer) finds them. Commit them together with `results.csv`.
+
 ## Solver explorer
 
-A small web app that runs the C++ solver and shows how Jacobi and CG converge:
+A small web app in which CG, Jacobi and the PINN race against each other on the same problem. It also shows how both
+solvers converge. [Try it live](https://pde-vs-pinn-cyskj5vkuv94wcmxtifyvq.streamlit.app/), or start it on your own computer as described below.
 
 ![Jacobi and CG side by side, from the first iteration until both have converged](docs/images/explorer.gif)
 
 Both solvers start from zero on the same 63 × 63 grid. CG is done after 103 iterations, Jacobi after 15,236. The app
-also shows the residual history, solve times, and the error against the exact solution.
+also trains a small PINN live, maps the error of each method, and shows the solution as a 3D surface that you can turn.
 
-You need [uv](https://docs.astral.sh/uv/) and GCC 13+ or Clang 17+. The first `uv sync` compiles the solver and
+You need [uv](https://docs.astral.sh/uv/) and GCC 13+ or Clang 17+. The first start compiles the solver and
 downloads the Python packages, including the CPU version of PyTorch for the PINN.
 
 ```bash
-cd python
-uv sync
-uv run streamlit run src/pdepinn/app/explorer.py
+uv run --project python streamlit run python/streamlit_app.py
 ```
 
-Start it from `python/`, because Streamlit looks for its theme there.
+Start it from the root of the repository, because Streamlit looks for its theme there. The
+fonts are [Barlow and Barlow Condensed](python/static/), under the SIL Open Font License.
 
 ## Quick start
 
@@ -135,10 +176,20 @@ cd python && uv run pytest       # Python tests; add -m "not slow" to skip the o
 | Path | Contents |
 |---|---|
 | `cpp/` | C++ solver library, the `pde_solve` and `pde_bench` command-line apps, and tests |
-| `scripts/` | Convergence, thread and PINN sweeps, STREAM and plots |
+| `scripts/` | Convergence, thread and PINN sweeps, the comparison, STREAM and plots |
+| `experiments/` | The runs of the comparison and of the experiments on data needs |
 | `results/` | Summarised results, one directory per machine and date |
-| `docs/` | Theory and images |
+| `docs/` | Theory, the design of the comparison, its report, how the app is hosted, and images |
 | `python/` | The PINN, the solver explorer app and the Python bindings to the C++ solver |
+
+## What I learned
+
+TODO upload Goodnotes files
+
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to build, test and write commits. To cite this project, see
+[CITATION.cff](CITATION.cff).
 
 ## License
 
