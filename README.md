@@ -1,6 +1,8 @@
 # PDE Solver vs PINN
 
 [![C++](https://github.com/LukaPiljic/PDE-vs-PINN/actions/workflows/cpp.yml/badge.svg?branch=main)](https://github.com/LukaPiljic/PDE-vs-PINN/actions/workflows/cpp.yml)
+[![Python](https://github.com/LukaPiljic/PDE-vs-PINN/actions/workflows/python.yml/badge.svg?branch=main)](https://github.com/LukaPiljic/PDE-vs-PINN/actions/workflows/python.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Try it live](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://pde-vs-pinn-cyskj5vkuv94wcmxtifyvq.streamlit.app/)
 
 This project solves the 2D Poisson equation in two ways:
@@ -10,8 +12,28 @@ This project solves the 2D Poisson equation in two ways:
 The goal is to compare both on accuracy, runtime and data
 needs.
 
-> **Status: work in progress.** The C++ solver, which can use several threads, an app to explore it, and the PINN are
-> complete. The comparison of both methods comes next.
+![Relative error against wall-clock time for finite differences and the PINN, on two problems](docs/images/error_vs_time.png)
+
+At the same accuracy, Conjugate Gradient (CG) is about 44,000 times faster than training the best PINN on the problem
+`mixed`, and about 3,700 times faster on `sine`. Finer grids also make the finite-difference error smaller at a
+predictable rate, while training the PINN for 22,000 instead of 5,500 steps makes its error at most 2.2 times smaller.
+The [report](docs/report.md) explains why, and where a PINN is worth it.
+
+> **Status:** the C++ solver, the PINN, the comparison and the app are complete.
+
+## Contents
+
+- [The problem](#the-problem)
+- [Results](#results)
+- [The PINN](#the-pinn)
+- [The comparison](#the-comparison)
+- [Solver explorer](#solver-explorer)
+- [Quick start](#quick-start)
+- [Test](#test)
+- [Layout](#layout)
+- [What I learned](#what-i-learned)
+- [Contributing](#contributing)
+- [License](#license)
 
 ## The problem
 
@@ -81,8 +103,8 @@ uv run --project python scripts/plot_pinn.py results/<machine>/<date>/pinn
 
 ## The comparison
 
-[docs/experiments.md](docs/experiments.md) explains what is compared and how. To run everything, which takes a few hours
-on a quiet machine:
+The results are in the [report](docs/report.md). [docs/experiments.md](docs/experiments.md) explains what is compared
+and how. To run everything, which takes a few hours on a quiet machine:
 
 ```bash
 make experiments
@@ -159,6 +181,15 @@ cd python && uv run pytest       # Python tests; add -m "not slow" to skip the o
 | `results/` | Summarised results, one directory per machine and date |
 | `docs/` | Theory, the design of the comparison, its report, how the app is hosted, and images |
 | `python/` | The PINN, the solver explorer app and the Python bindings to the C++ solver |
+
+## What I learned
+
+TODO upload Goodnotes files
+
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to build, test and write commits. To cite this project, see
+[CITATION.cff](CITATION.cff).
 
 ## License
 
