@@ -1,18 +1,15 @@
 # Finite differences and a PINN on the Poisson equation
 
-> **Draft.** Every **[?]** is a number that the final runs still have to provide. The sentences around them were written
-> after small test runs, so check that they still hold. Then delete this note.
-
 ## Abstract
 
 Physics-informed neural networks (PINNs) can solve partial differential equations without a grid, but it is often
 unclear what that costs compared with a classical solver. This report compares a PINN in PyTorch with a
 finite-difference solver in C++ on the 2D Poisson equation, by error and by wall-clock time on the same CPU. To be as
-accurate as the best PINN, Conjugate Gradient needs **[?]** ms on the main test problem, while training that PINN takes
-**[?]** s, about **[?]** times as long. The picture changes when the boundary values are unknown and u is only measured
-at 50 noisy points: the finite-difference solver cannot be used as it is, and at 1 % noise the equation makes the
-network 3.2 times more accurate than a plain regression. A PINN is therefore a poor replacement for a classical
-solver on a simple forward problem, and its value lies in combining an equation with measured data.
+accurate as the best PINN, Conjugate Gradient needs 8.9 ms on the main test problem, while training that PINN takes 393
+s, about 44,000 times as long. The picture changes when the boundary values are unknown and u is only measured at 50
+noisy points: the finite-difference solver cannot be used as it is, and at 1 % noise the equation makes the network 3.2
+times more accurate than a plain regression. A PINN is therefore a poor replacement for a classical solver on a simple
+forward problem, and its value lies in combining an equation with measured data.
 
 ## The problem and both methods
 
@@ -58,23 +55,26 @@ PINN gives a function that can be evaluated anywhere. Both have to start again f
 
 | | `mixed` | `sine` |
 |---|---|---|
-| Most accurate PINN: width, points, steps | **[?]** | **[?]** |
-| Its error | **[?]** | **[?]** |
-| Its training time | **[?]** s | **[?]** s |
-| Smallest FD grid that is at least as accurate | **[?]** | **[?]** |
-| Its error | **[?]** | **[?]** |
-| Its time | **[?]** ms | **[?]** ms |
-| **Training time / FD time** | **[?]** | **[?]** |
+| Most accurate PINN: width, points, steps | 50, 4096, 22,000 | 50, 1024, 22,000 |
+| Its error | 1.94e-5 | 1.20e-6 |
+| Its training time | 393 s | 132 s |
+| Smallest FD grid that is at least as accurate | n = 127 | n = 1023 |
+| Its error | 1.87e-5 | 7.84e-7 |
+| Its time | 8.9 ms (CG) | 36 ms (CG + OpenMP) |
+| **Training time / FD time** | **44,000** | **3,700** |
+
+With one thread, CG needs 104 ms for the grid on `sine`, and the training still takes 1,300 times as long.
 
 At the same accuracy, FD is faster by orders of magnitude on both problems. Even Jacobi, the slowest FD method here,
-reaches the error of the best PINN on `mixed` in **[?]** s, so the gap does not depend on a clever linear solver.
+reaches the error of the best PINN on `mixed` in 0.81 s, so the gap does not depend on a clever linear solver.
 
-FD can also go further. A finer grid makes its error smaller at a predictable rate, down to **[?]** at n = 1023 on
-`mixed`. The PINN has no such rate. Training for 22,000 instead of 5,500 steps takes about **[?]** times as long and
-makes the error only **[?]** times smaller. The seed alone changes the error by a factor of up to **[?]**.
+FD can also go further. A finer grid makes its error smaller at a predictable rate, down to 2.9e-7 at n = 1023 on
+`mixed`. The PINN has no such rate. Training for 22,000 instead of 5,500 steps takes 3.4 to 3.8 times as long. With
+width 50, that makes the median error only 1.3 to 2.2 times smaller, and with width 20 on `sine`, it even becomes about
+twice as large. The seed alone changes the error by a factor of up to 4.4.
 
-One time is in favour of the PINN: evaluating the trained network on the 63 × 63 grid takes only **[?]** ms, while CG
-needs **[?]** ms to solve `mixed` on that grid. This rarely makes up for the training. It pays off only if the same
+One time is in favour of the PINN: evaluating the trained network on the 63 × 63 grid takes only 0.5 ms, while CG
+needs 1.2 ms to solve `mixed` on that grid. This rarely makes up for the training. It pays off only if the same
 solution is needed on very many grids, and even then one fine FD solution could be interpolated instead. For a new f,
 the training starts again.
 
