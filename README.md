@@ -17,7 +17,8 @@ needs.
 At the same accuracy, Conjugate Gradient (CG) is about 44,000 times faster than training the best PINN on the problem
 `mixed`, and about 3,700 times faster on `sine`. Finer grids also make the finite-difference error smaller at a
 predictable rate, while training the PINN for 22,000 instead of 5,500 steps makes its error at most 2.2 times smaller.
-The [report](docs/report.md) explains why, and where a PINN is worth it.
+The [report](docs/report.md) explains why, and where a PINN is worth it. The
+[project page](https://lukapiljic.github.io/PDE-vs-PINN/) shows the race at real speed.
 
 > **Status:** the C++ solver, the PINN, the comparison and the app are complete.
 
@@ -179,7 +180,7 @@ cd python && uv run pytest       # Python tests; add -m "not slow" to skip the o
 | `scripts/` | Convergence, thread and PINN sweeps, the comparison, STREAM and plots |
 | `experiments/` | The runs of the comparison and of the experiments on data needs |
 | `results/` | Summarised results, one directory per machine and date |
-| `docs/` | Theory, the design of the comparison, its report, how the app is hosted, and images |
+| `docs/` | Theory, the design of the comparison, its report, how the app is hosted, images, and the project page |
 | `python/` | The PINN, the solver explorer app and the Python bindings to the C++ solver |
 
 ## What I learned

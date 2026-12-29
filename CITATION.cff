@@ -11,8 +11,8 @@ authors:
 repository-code: https://github.com/LukaPiljic/PDE-vs-PINN
 license: MIT
 # Change both with every release.
-version: 0.3.0
-date-released: 2026-12-27
+version: 1.0.0
+date-released: 2026-12-29
 keywords:
   - partial differential equations
   - finite differences

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-29
+
+The comparison of both methods (milestone 4). At the same accuracy, CG is about 44,000 times faster than training the
+best PINN on `mixed`, and about 3,700 times faster on `sine`.
+
 ### Added
 
 - Test problem `mixed`, on which CG has to work and the stencil has an error. `sine` and `poly` each lack one of the
@@ -26,6 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The app shows the comparison, puts a trained PINN next to CG and Jacobi, and trains a small PINN live.
 - A 3D surface of the solution and the error in the app, and a dark theme.
 - `make app-data`, which saves the trained PINNs for the app.
+- The results of the comparison, a thread sweep and STREAM, with their figures.
+- A [project page](https://lukapiljic.github.io/PDE-vs-PINN/), `CONTRIBUTING.md`, `CITATION.cff` and issue forms.
+- A GitHub Actions workflow that searches the whole history for secrets.
 
 ### Changed
 
@@ -97,7 +105,8 @@ The serial C++ solver (milestone 1).
 - Unit, convergence and command-line tests, also run with address and undefined-behaviour sanitizers.
 - GitHub Actions workflow with GCC 13, Clang 18, sanitizers, clang-tidy and a format check.
 
-[Unreleased]: https://github.com/LukaPiljic/PDE-vs-PINN/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/LukaPiljic/PDE-vs-PINN/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/LukaPiljic/PDE-vs-PINN/compare/v0.3.0...v1.0.0
 [0.3.0]: https://github.com/LukaPiljic/PDE-vs-PINN/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/LukaPiljic/PDE-vs-PINN/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/LukaPiljic/PDE-vs-PINN/releases/tag/v0.1.0

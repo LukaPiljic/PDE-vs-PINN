@@ -4,7 +4,7 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "pdepinn"
-version = "0.3.0"
+version = "1.0.0"
 description = "Physics-informed neural network and visual app for the 2D Poisson equation"
 requires-python = ">=3.12"
 dependencies = [

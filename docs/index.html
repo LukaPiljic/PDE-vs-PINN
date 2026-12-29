@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDE Solver vs PINN</title>
+<meta name="description" content="A classical C++ solver and a neural network solve the same equation. See how long each one takes for the same accuracy.">
+<meta property="og:title" content="PDE Solver vs PINN">
+<meta property="og:description" content="A classical C++ solver and a neural network solve the same equation. See how long each one takes for the same accuracy.">
+<meta property="og:image" content="https://lukapiljic.github.io/PDE-vs-PINN/images/error_vs_time.png">
+<meta property="og:url" content="https://lukapiljic.github.io/PDE-vs-PINN/">
+<meta name="color-scheme" content="light dark">
+<style>
+/* The fonts and colours are those of the app: .streamlit/config.toml and app/figures.py. */
+@font-face { font-family: Barlow; font-weight: 400; font-display: swap; src: url(fonts/Barlow-Regular.woff2) format("woff2"); }
+@font-face { font-family: Barlow; font-weight: 600; font-display: swap; src: url(fonts/Barlow-SemiBold.woff2) format("woff2"); }
+@font-face { font-family: BarlowCondensed; font-weight: 700; font-display: swap; src: url(fonts/BarlowCondensed-Bold.woff2) format("woff2"); }
+
+:root {
+  --ground: #ffffff; --ink: #17181c; --muted: #585c66; --lane: #eef0f3;
+  --cg: #f47230; --jacobi: #257de0; --pinn: #a8326f; --link: #1b62b5;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #0b1730; --ink: #eaf2fb; --muted: #a9bfdd; --lane: #1a2b4d;
+    --cg: #e0703a; --jacobi: #3f8ae8; --pinn: #d0579a; --link: #7db4f5;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--ground); color: var(--ink);
+  font: 400 1.125rem/1.6 Barlow, sans-serif; padding-bottom: 5rem;
+}
+main, footer { width: min(66rem, 100% - 2.5rem); margin-inline: auto; }
+h1, h2 { font-family: BarlowCondensed, sans-serif; font-weight: 700; line-height: 1.05; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(2.6rem, 7.5vw, 5.2rem); max-width: 20ch; }
+h2 { font-size: clamp(1.8rem, 4vw, 2.5rem); }
+p { max-width: 65ch; margin: 1rem 0 0; }
+a { color: var(--link); text-underline-offset: .18em; }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
+
+.race { padding-top: clamp(2.5rem, 8vw, 5.5rem); }
+.lanes { list-style: none; margin: 2.75rem 0 0; padding: 0; display: grid; gap: 1.4rem; }
+.lanes li { display: grid; grid-template-columns: 1fr auto; column-gap: 1rem; align-items: baseline; }
+.name { font-weight: 600; }
+.time { font-weight: 600; font-variant-numeric: tabular-nums; }
+.track { grid-column: 1 / -1; height: 1.9rem; margin-top: .35rem; background: var(--lane); overflow: hidden; }
+.fill { height: 100%; width: 100%; transform-origin: left; transform: scaleX(0); }
+.cg .fill { background: var(--cg); }
+.jacobi .fill { background: var(--jacobi); }
+.pinn .fill { background: var(--pinn); }
+.small { color: var(--muted); font-size: 1rem; }
+
+.links { display: flex; flex-wrap: wrap; gap: .8rem 1.6rem; align-items: center; margin-top: 2rem; }
+.main-link { background: var(--ink); color: var(--ground); font-weight: 600; text-decoration: none; padding: .6rem 1.1rem; border-radius: .25rem; }
+button { font: inherit; font-weight: 600; color: var(--link); background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: .18em; cursor: pointer; }
+
+section + section { margin-top: clamp(4rem, 9vw, 7rem); }
+figure { margin: 2rem 0 0; }
+/* The plots have a white background, so they keep a white frame in the dark theme. */
+figure img { display: block; width: 100%; height: auto; background: #fff; }
+@media (prefers-color-scheme: dark) { figure img { padding: 1rem; } }
+.narrow { max-width: 46rem; }
+pre { background: var(--lane); padding: 1rem 1.2rem; overflow-x: auto; margin: 1.5rem 0 0; font-size: .95rem; line-height: 1.5; }
+footer { margin-top: 6rem; color: var(--muted); font-size: 1rem; }
+
+.still {
+  position: fixed; inset: auto 0 0; background: var(--ground); border-top: 4px solid var(--lane);
+  padding: .6rem max(1.25rem, (100% - 66rem) / 2); font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.still .fill { position: absolute; top: -4px; left: 0; height: 4px; background: var(--pinn); }
+.still[hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+<section class="race" id="race">
+  <h1>CG is done.<br><span id="state">The neural network is still training.</span></h1>
+  <p>Both solve the same equation, −Δu = f on a square, until they are about equally accurate. This is a replay of the
+    times measured on one laptop, at real speed. The network needs six and a half minutes, so read on while it runs.</p>
+
+  <ul class="lanes">
+    <li class="cg" data-seconds="0.0089">
+      <span class="name">Conjugate Gradient, C++</span><span class="time">0.0089 s</span>
+      <div class="track"><div class="fill"></div></div>
+    </li>
+    <li class="jacobi" data-seconds="0.814">
+      <span class="name">Jacobi, C++</span><span class="time">0.81 s</span>
+      <div class="track"><div class="fill"></div></div>
+    </li>
+    <li class="pinn" data-seconds="393">
+      <span class="name">Neural network, PyTorch</span><span class="time" id="clock">393 s</span>
+      <div class="track"><div class="fill"></div></div>
+    </li>
+  </ul>
+  <p class="small">Test problem <em>mixed</em>. The relative error is 1.87e-5 for both C++ solvers on a 127 × 127 grid,
+    and 1.94e-5 for the network. The network used 4 threads, the solvers 1.</p>
+
+  <div class="links">
+    <a class="main-link" href="https://pde-vs-pinn-cyskj5vkuv94wcmxtifyvq.streamlit.app/">Open the app</a>
+    <a href="https://github.com/LukaPiljic/PDE-vs-PINN/blob/main/docs/report.md">Read the report</a>
+    <a href="https://github.com/LukaPiljic/PDE-vs-PINN">Code on GitHub</a>
+    <button type="button" id="again">Restart the race</button>
+  </div>
+</section>
+
+<section>
+  <h2>44,000 times faster at the same accuracy</h2>
+  <p>The network is a physics-informed neural network, or PINN. It learns the solution by making the equation hold at
+    thousands of points. Conjugate Gradient (CG) solves a linear system on a grid instead. For this kind of problem, a
+    smooth solution on a square with everything known, that is far less work.</p>
+  <p>A finer grid also makes the solver more accurate at a predictable rate. Training the network for four times as many
+    steps makes its error at most 2.2 times smaller.</p>
+  <figure><img src="images/error_vs_time.png" width="2320" height="1120" loading="lazy"
+    alt="Two charts of relative error against time. On both test problems, CG and Jacobi reach every error of the PINN much earlier. CG is 44,000 times faster than the best PINN on mixed and 3,700 times faster on sine."></figure>
+</section>
+
+<section>
+  <h2>Where the network is useful</h2>
+  <p>Now the boundary values are unknown, and the solution is only measured at 50 noisy points. The solver cannot be used
+    as it is. The network can learn from the measurements and the equation together: at 1 % noise, that makes it 3.2 times
+    more accurate than learning from the measurements alone. From about 10 % noise on, the advantage is gone.</p>
+  <figure class="narrow"><img src="images/observations.png" loading="lazy"
+    alt="Relative error against noise. With little noise, the network that also knows the equation has a much smaller error. At a noise of 0.1 and above, stopping the plain regression early is about as good."></figure>
+</section>
+
+<section>
+  <h2>Why more threads stop helping</h2>
+  <p>On a 600 × 600 grid, which fits into the cache, CG runs 5 times faster with 6 threads. On a 2600 × 2600 grid it
+    never gets more than 1.5 times faster. There, the threads wait for the memory, and one thread already uses most of
+    its bandwidth.</p>
+  <figure><img src="images/scaling.png" loading="lazy"
+    alt="Speedup, parallel efficiency and memory bandwidth against threads. The small grid peaks at 5 times with 6 threads. The large grid stays at about 1.5 times, and its bandwidth stays close to that of the STREAM benchmark."></figure>
+</section>
+
+<section>
+  <h2>Run it yourself</h2>
+  <p>You need CMake 3.28, Ninja, and GCC 13 or Clang 17, or newer versions of them.</p>
+  <pre><code>git clone https://github.com/LukaPiljic/PDE-vs-PINN.git
+cd PDE-vs-PINN
+cmake --preset release
+cmake --build --preset release
+build/release/cpp/apps/pde_solve --nx 127 --problem mixed --out-dir out/</code></pre>
+  <p>The <a href="https://github.com/LukaPiljic/PDE-vs-PINN#readme">README</a> explains how to train a network and how to
+    repeat all measurements.</p>
+</section>
+</main>
+
+<footer>Made by <a href="https://github.com/LukaPiljic">Luka Piljic</a>. The code is under the MIT license, the
+  <a href="fonts/OFL.txt">Barlow fonts</a> under the SIL Open Font License.</footer>
+
+<div class="still" id="still" hidden><div class="fill"></div><span id="still-text"></span></div>
+
+<script>
+const lanes = [...document.querySelectorAll(".lanes li")];
+const total = 393;
+const clock = document.getElementById("clock");
+const still = document.getElementById("still");
+const stillText = document.getElementById("still-text");
+const minutes = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const state = document.getElementById("state");
+let start, timer, finished = false;
+
+function draw() {
+  const elapsed = (performance.now() - start) / 1000;
+  for (const lane of lanes) {
+    const part = Math.min(1, elapsed / lane.dataset.seconds);
+    lane.querySelector(".fill").style.transform = `scaleX(${part})`;
+  }
+  const done = elapsed >= total;
+  still.querySelector(".fill").style.transform = `scaleX(${Math.min(1, elapsed / total)})`;
+  clock.textContent = done ? "393 s" : `${minutes(elapsed)} of ${minutes(total)}`;
+  stillText.textContent = done
+    ? "The network has finished training."
+    : `The network is still training: ${minutes(elapsed)} of ${minutes(total)}`;
+  if (done) clearInterval(timer);
+  if (done !== finished) {
+    finished = done;
+    state.textContent = done ? "So is the neural network." : "The neural network is still training.";
+  }
+}
+function race() {
+  clearInterval(timer);
+  start = performance.now();
+  timer = setInterval(draw, 100);
+  draw();
+}
+document.getElementById("again").addEventListener("click", race);
+// The bar at the bottom takes over when the lanes are out of sight.
+new IntersectionObserver(([entry]) => { still.hidden = entry.isIntersecting; })
+  .observe(document.querySelector(".lanes"));
+race();
+</script>
+<noscript><style>.fill { transform: none; }</style></noscript>
+</body>
+</html>
