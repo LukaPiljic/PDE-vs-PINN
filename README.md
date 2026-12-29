@@ -3,7 +3,7 @@
 [![C++](https://github.com/LukaPiljic/PDE-vs-PINN/actions/workflows/cpp.yml/badge.svg?branch=main)](https://github.com/LukaPiljic/PDE-vs-PINN/actions/workflows/cpp.yml)
 [![Python](https://github.com/LukaPiljic/PDE-vs-PINN/actions/workflows/python.yml/badge.svg?branch=main)](https://github.com/LukaPiljic/PDE-vs-PINN/actions/workflows/python.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Try it live](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://pde-vs-pinn-cyskj5vkuv94wcmxtifyvq.streamlit.app/)
+[![Try it live](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://pde-vs-pinn-qmr2y7xm55cvpnhewtskl4.streamlit.app/)
 
 This project solves the 2D Poisson equation in two ways:
 1. with a classical finite-difference solver in C++20
@@ -122,7 +122,7 @@ the PINN alone: how many interior points it needs, and how well it reconstructs 
 ## Solver explorer
 
 A small web app in which CG, Jacobi and the PINN race against each other on the same problem. It also shows how both
-solvers converge. [Try it live](https://pde-vs-pinn-cyskj5vkuv94wcmxtifyvq.streamlit.app/), or start it on your own computer as described below.
+solvers converge. [Try it live](https://pde-vs-pinn-qmr2y7xm55cvpnhewtskl4.streamlit.app/), or start it on your own computer as described below.
 
 ![Jacobi and CG side by side, from the first iteration until both have converged](docs/images/explorer.gif)
 
