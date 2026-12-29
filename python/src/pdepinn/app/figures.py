@@ -79,7 +79,7 @@ def race_plot(
             continue
         color, label = palette.methods[method], format_time(times[method])
         # A tiny grid is solved before the axis starts. Its bar is then as short as possible.
-        end = max(times[method], 1.5 * RACE_START)
+        end = min(max(times[method], 1.5 * RACE_START), RACE_END)
         figure.add_scatter(
             x=[RACE_START, end],
             y=[y, y],
@@ -105,7 +105,8 @@ def race_plot(
             xshift=28,
             font={"family": DISPLAY_FONT, "size": 26},
         )
-    figure.update_layout(height=320, showlegend=False, margin={"l": 0, "r": 16, "t": 8, "b": 0})
+    # On the right, room for the label of a bar that ends at the end of the axis.
+    figure.update_layout(height=320, showlegend=False, margin={"l": 0, "r": 120, "t": 8, "b": 0})
     figure.update_xaxes(
         type="log",
         range=[np.log10(RACE_START), np.log10(RACE_END)],

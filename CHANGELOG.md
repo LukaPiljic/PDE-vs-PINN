@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The app compared the training time of the saved PINN with a CG run on another computer and a coarser grid. It now
+  shows the measured comparison, the same numbers as in the report, and starts with 127 points per side.
+- The time of the PINN was cut off at the right edge of the race.
+
 ## [1.0.0] - 2026-12-29
 
 The comparison of both methods (milestone 4). At the same accuracy, CG is about 44,000 times faster than training the

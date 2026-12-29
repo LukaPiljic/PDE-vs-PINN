@@ -16,6 +16,7 @@ from pdepinn.report.comparison import best_pinn, matching_fd, summarise
 from pdepinn.train import TrainConfig
 
 PROBLEMS = ["mixed", "sine", "poly"]  # mixed first, because sine makes CG look too good
+START_N = 127  # where CG is as accurate as the best PINN of the comparison on mixed
 RTOLS = [1e-4, 1e-5, 1e-6, 1e-7, 1e-8, 1e-9, 1e-10]
 CHART_CONFIG = {"displaylogo": False}
 # Without scrollZoom, the page would stop scrolling when the mouse reaches the surface.
@@ -58,7 +59,7 @@ def race(comparison: Path | None) -> dict[str, logic.Result]:
     inputs = st.container(horizontal=True, vertical_alignment="bottom")
     problem = inputs.selectbox("Problem", PROBLEMS, key="problem", width=160)
     n = inputs.slider(
-        "Grid points per side", 3, logic.MAX_N["cg"], 63, step=4, key="n", width="stretch"
+        "Grid points per side", 3, logic.MAX_N["cg"], START_N, step=4, key="n", width="stretch"
     )
     with inputs.popover("Settings"):
         rtol = st.selectbox(
@@ -97,19 +98,22 @@ def race(comparison: Path | None) -> dict[str, logic.Result]:
         trained[problem] = show_training(cfg, results, top)
         st.rerun()  # draws the page again, now with the PINN
 
+    measured_speedup = None
     if problem in trained:
         results["pinn"] = trained[problem]
     elif comparison is not None:
         saved = logic.load_saved(comparison)
         if problem in saved:
             results["pinn"] = saved[problem]
+            measured_speedup = headline(configurations(comparison, problem))
     with top:
         st.title(title(results), anchor=False)
-        st.markdown(introduction(results))
+        st.markdown(introduction(results, measured_speedup))
         show_race(results, key="race-plot")
         if "pinn" in results and problem not in trained:
             st.caption(
-                "This PINN was trained in advance, so its time may come from another computer."
+                "CG and Jacobi just ran on this server. The PINN was trained in advance on the "
+                "computer of the comparison."
             )
     for result in results.values():
         warn_if_not_converged(result)
@@ -134,7 +138,11 @@ def title(results: Mapping[str, logic.Result]) -> str:
     return text
 
 
-def introduction(results: Mapping[str, logic.Result]) -> str:
+def introduction(results: Mapping[str, logic.Result], measured_speedup: str | None = None) -> str:
+    """Say what the task is and how much faster CG is.
+
+    measured_speedup replaces the times in results if they come from different computers.
+    """
     text = (
         "The task is the Poisson equation $-\\Delta u = f$ on a square. CG and Jacobi are "
         "classical solvers, written in C++. The PINN is a neural network that learns the solution "
@@ -142,6 +150,8 @@ def introduction(results: Mapping[str, logic.Result]) -> str:
     )
     if "pinn" not in results:
         return text
+    if measured_speedup is not None:
+        return f"{text} Measured on one computer: {measured_speedup}"
     cg, pinn = results["cg"], results["pinn"]
     return f"{text} {verdict(cg.error_max, pinn.error_max, cg.time_s, pinn.time_s)}"
 
@@ -307,12 +317,12 @@ def animation(solved: Sequence[logic.FdResult], key: str) -> None:
 def measured(comparison: Path, problem: str) -> None:
     """Show the runs of experiments/m4.toml for one problem."""
     st.header("Error against time", anchor=False)
-    runs = logic.load_runs(comparison)
-    if problem not in set(runs["problem"]):
-        names = " or ".join(sorted(set(runs["problem"])))
+    problems = set(logic.load_runs(comparison)["problem"])
+    if problem not in problems:
+        names = " or ".join(sorted(problems))
         st.info(f"The comparison was not measured for {problem}. Choose {names} at the top.")
         return
-    configs = summarise(runs[runs["problem"] == problem])
+    configs = configurations(comparison, problem)
     st.markdown(headline(configs))
     st.plotly_chart(
         figures.error_vs_time(configs, palette()), config=CHART_CONFIG, key="error-vs-time"
@@ -321,6 +331,11 @@ def measured(comparison: Path, problem: str) -> None:
         "Time is setup, solve and reconstruction for finite differences, and training for the "
         "PINN, on the same CPU. Bars reach from the best to the worst seed."
     )
+
+
+def configurations(comparison: Path, problem: str) -> pd.DataFrame:
+    runs = logic.load_runs(comparison)
+    return summarise(runs[runs["problem"] == problem])
 
 
 def headline(configs: pd.DataFrame) -> str:

@@ -98,6 +98,15 @@ def test_surface_orientation(field):
     np.testing.assert_array_equal(trace.y, result.y)
 
 
+# Plotly cuts off text that leaves the figure. The labels are at most about 90 pixels wide.
+@pytest.mark.parametrize("seconds", [398, 5000])
+def test_race_plot_leaves_room_for_the_longest_time(seconds):
+    figure = figures.race_plot({"cg": 0.0015, "jacobi": 0.064, "pinn": seconds}, {})
+    label = max(figure.layout.annotations, key=lambda annotation: annotation.x)
+    assert label.x <= figure.layout.xaxis.range[1]
+    assert figure.layout.margin.r >= label.xshift + 90
+
+
 def test_race_plot():
     figure = figures.race_plot({"cg": 0.0015, "jacobi": 0.064}, {"pinn": "not trained yet"})
     assert figure.layout.xaxis.type == "log"

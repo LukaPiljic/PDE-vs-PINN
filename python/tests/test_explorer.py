@@ -120,6 +120,24 @@ def test_shows_the_comparison(app_with_results):
     assert "PINN" in app.segmented_control(key="surface-method").options
 
 
+# The saved PINN and the live solve ran on different computers, so their times cannot be divided.
+def test_speedup_is_the_measured_one(app_with_results):
+    app = app_with_results
+    app.selectbox(key="problem").set_value("sine").run()
+    introduction, *_, chart = [m.value for m in app.markdown if "times faster" in m.value]
+    assert chart in introduction
+    for n in (15, 255):
+        app.slider(key="n").set_value(n).run()
+        assert not app.exception
+        assert [m.value for m in app.markdown if "times faster" in m.value][0] == introduction
+
+
+# Where CG is as accurate as the best PINN of the comparison on mixed.
+def test_opens_on_the_grid_of_the_comparison(app):
+    assert app.selectbox(key="problem").value == "mixed"
+    assert app.slider(key="n").value == 127
+
+
 def test_problem_without_a_comparison(app_with_results):
     app = app_with_results
     app.selectbox(key="problem").set_value("poly").run()
